@@ -63,6 +63,7 @@ int render_unclipped(const draw_item_t *d, uint8_t *pix, uint8_t *mask)
 
 
 int remaster_quiet;
+uint8_t flip_frame[64000]; uint64_t flip_time;
 int remaster_draw_index(void) { return nbuilding; }   /* items drawn so far this frame */
 
 /* ------------------------------------------------------------ ownership
@@ -139,6 +140,10 @@ void hook_present_frame(void)
 {
     /* the frame just composed in the back buffer is about to reach the screen */
     uint32_t backbuf = RD32(ESP + 8);
+    /* the game's own 320x200 picture: in the 640x400 mode it reaches the
+     * screen doubled, the presenter prefers it as it is */
+    for (int y = 0; y < 200; y++) memcpy(flip_frame + y * 320, MEM + ((backbuf + (uint32_t)y * 320) & MEM_MASK), 320);
+    flip_time = plat_ticks_us();
     draw_item_t *t = frame_list; frame_list = building; building = t;
     frame_count = nbuilding; nbuilding = 0;
     int16_t *o = frame_owner; frame_owner = own_build; own_build = o;

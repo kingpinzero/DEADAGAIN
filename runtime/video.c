@@ -32,6 +32,7 @@ void video_bank_switch(int window, int bank)
 static void set_mode(int m)
 {
     TRACE("set video mode %x\n", m);
+    if (m != mode) fprintf(stderr, "video: mode %xh\n", m);
     mode = m; banked = 0; cur_bank = 0; display_start = 0;
     WR8(0x449, (uint8_t)(m < 0x100 ? m : 0x13));
     WR16(0x44a, m == 0x13 ? 40 : 80); WR8(0x484, m == 0x13 ? 24 : 24);
@@ -50,6 +51,15 @@ void video_present(void)
     static uint8_t frame[640 * 480];
     uint8_t pal[768];
     for (int i = 0; i < 256; i++) for (int c = 0; c < 3; c++) pal[i * 3 + c] = (uint8_t)(dac[i][c] << 2 | dac[i][c] >> 4);
+    /* 640x400 is the game's high resolution setting: fights are still drawn at
+     * 320x200 and doubled by present_frame. The 320x200 picture (or the wide
+     * one) is shown instead, so that smoothing, HD sprites and widescreen work */
+    if (banked && width == 640 && height == 400 && plat_ticks_us() - flip_time < 200000) {
+        static uint8_t wide[WS_MAXW * 200];
+        if (ws_canvas_w > 320) { memcpy(wide, ws_canvas, (size_t)ws_canvas_w * 200); plat_present(wide, ws_canvas_w, 200, pal); }
+        else { memcpy(wide, flip_frame, 64000); plat_present(wide, 320, 200, pal); }
+        return;
+    }
     if (banked) {
         memcpy(vram + (uint32_t)cur_bank * 0x10000, MEM + LIN_VGA, 0x10000);
         for (int y = 0; y < height; y++) memcpy(frame + y * width, vram + display_start + (uint32_t)y * pitch, width);

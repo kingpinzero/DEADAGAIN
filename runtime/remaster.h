@@ -44,3 +44,4 @@ int hd_build(const uint8_t *px, int w, int h, const uint8_t *pal, uint32_t **lay
 #define HD_SCALE 4
 const char *remaster_dump_dir(void);   /* NULL = not collecting sprites */
 extern int sprites_dumped;
+extern uint8_t flip_frame[64000]; extern uint64_t flip_time;   /* last frame passed to present_frame */
