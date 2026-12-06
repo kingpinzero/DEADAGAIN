@@ -59,9 +59,19 @@ void rt_dump_trace(void)
 void rt_fatal(const char *fmt, ...)
 {
     rt_dump_trace();
+    char msg[512];
     va_list ap; va_start(ap, fmt);
-    fprintf(stderr, "\n*** fatal: ");
-    vfprintf(stderr, fmt, ap); va_end(ap);
+    vsnprintf(msg, sizeof msg, fmt, ap); va_end(ap);
+    fprintf(stderr, "\n*** fatal: %s", msg);
+    FILE *log = fopen("pfd-crash.txt", "w");
+    if (log) {
+        fprintf(log, "fatal: %s\nEAX=%08x EBX=%08x ECX=%08x EDX=%08x ESI=%08x EDI=%08x EBP=%08x ESP=%08x\nstack:",
+                msg, EAX, EBX, ECX, EDX, ESI, EDI, EBP, ESP);
+        for (int i = 0; i < 16; i++) fprintf(log, " %08x", RD32(ESP + i * 4));
+        fprintf(log, "\n"); fclose(log);
+    }
+    { char box[700]; snprintf(box, sizeof box, "The game stopped because of an emulation error:\n\n%s\n\nDetails were written to pfd-crash.txt.", msg);
+      SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Pray for Death", box, NULL); }
     fprintf(stderr, "\n    EAX=%08x EBX=%08x ECX=%08x EDX=%08x ESI=%08x EDI=%08x EBP=%08x ESP=%08x\n",
             EAX, EBX, ECX, EDX, ESI, EDI, EBP, ESP);
     fprintf(stderr, "    stack:");
