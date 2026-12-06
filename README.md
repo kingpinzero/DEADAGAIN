@@ -1,0 +1,118 @@
+# Pray for Death — static recompilation
+
+A native port of **Pray for Death** (Lightshock Software / Virgin Interactive, 1996),
+the DOS 3D-rendered fighting game, built by *statically recompiling* the original
+`PRAY.EXE` (Watcom C, DOS/4GW) to portable C. No DOSBox, no CPU emulator at run time:
+every function of the game becomes a C function compiled for your machine.
+
+**This repository contains no game code or data.** The C sources are generated at
+build time from the `PRAY.EXE` you own, and the game reads its data from your
+installation and CD image.
+
+## Status
+
+| Area | State |
+|---|---|
+| Boot, menus, options, fighter select | working |
+| Fights (story mode, AI, rounds) | working |
+| Graphics (VGA mode 13h, palette effects, 3D backgrounds) | working |
+| Keyboard input | working |
+| CD music (Red Book audio from the `.cue/.bin`) | working |
+| Sound effects and voices | working (native mixer replacing HMI SOS) |
+| CD data files (`D:`), read straight from the `.bin` | working |
+| Mouse, joystick, network | not implemented (the game doesn't need them) |
+
+## What you need
+
+* Your copy of the game: the installed folder (with `PRAY.EXE`, the `.LIB`, `.IBK`,
+  `.WCF`… files) and the CD image as `.cue` + `.bin`.
+* To build: Python 3 with `capstone` (`pip install capstone`), CMake ≥ 3.16, a C
+  compiler (GCC/Clang/MinGW), SDL2 development files.
+
+## Building
+
+```sh
+pip install capstone
+cmake -B build -DPRAY_EXE=/path/to/PRAY/PRAY.EXE -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+```
+
+Windows (MinGW, from Linux or MSYS2):
+
+```sh
+cmake -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake-mingw64.cmake \
+      -DSDL2_DIR=/path/to/SDL2-2.x.y/cmake -DPRAY_EXE=/path/to/PRAY.EXE -DCMAKE_BUILD_TYPE=Release
+cmake --build build-win -j
+```
+
+Copy `SDL2.dll` next to `PrayForDeath.exe`.
+
+## Running
+
+Put `PrayForDeath.exe` (and `SDL2.dll` on Windows) in the game folder — the one with
+`PRAY.EXE` — or pass that folder as the first argument. The CD image is looked up as
+`../cd/pray4death.cue` relative to the game folder (the layout of the common
+DOSBox bundles); otherwise set `PFD_CUE=/path/to/image.cue`.
+
+| Key | |
+|---|---|
+| Alt+Enter | toggle fullscreen |
+| Ctrl+F12 | screenshot (`screenshot.bmp`) |
+
+Default fight keys (player 1): `T`/`G`/`F`/`H` move, `Q` `W` `A` `S` attacks.
+Player 2: arrows, `I` `O` `K` `L`. They can be changed from the game's options menu.
+
+Environment variables: `PFD_NOSOUND=1` disables sound effects, `PFD_TRACE=1` logs
+DOS/DPMI calls, `PFD_HEADLESS=1` runs without a window.
+
+## How it works
+
+```
+PRAY.EXE ──tools/le.py──▶ memory image + relocations
+         ──tools/analyze.py──▶ functions, basic blocks, switch tables
+         ──tools/recomp.py + symbols/pray.sym──▶ build/gen/game_*.c
+runtime/  ── CPU model, DOS / DOS/4GW / DPMI, VGA, PIT, keyboard, MSCDEX, ISO9660, SDL2
+```
+
+* **Analysis.** The LE executable's fixup table tells exactly which values are
+  addresses, so code pointers, jump tables and data references are found without
+  guessing. Discovery is recursive descent from the entry point, call targets and
+  fixup-referenced code.
+* **Translation.** Each x86 instruction becomes C operating on a register file
+  (`EAX`, `AX`, `AL` …) and flat guest memory. Flags are computed lazily, and a
+  `cmp`/`test` followed by a conditional jump becomes a plain C comparison. A
+  whole-program pass finds which functions return results in flags (DOS-style
+  CF), so everywhere else flag bookkeeping is dropped.
+* **Runtime.** DOS file I/O maps to the game folder; `D:` is an ISO9660 reader
+  over the data track of the `.bin`; MSCDEX audio requests stream the Red Book
+  tracks; the Watcom graph library's VGA/VESA calls, the DAC, the PIT and the
+  keyboard controller are emulated. Interrupt handlers run at loop back-edges.
+* **Things that can't be translated 1:1** are listed in `symbols/pray.sym` and
+  implemented natively in `runtime/hle.c` and `runtime/sfx.c`: Watcom's
+  `_chain_intr` (a `retf` trick), `int386x` (returns into an `int n; ret` stub), and
+  the HMI SOS sound library (the game loads x86 driver code from `HMIDRV.386` at
+  run time).
+
+### Making the code more readable
+
+`symbols/pray.sym` maps addresses to names and comments. Generated functions are
+called `fn_<address>` until they get a name there (`g_<name>` in the C), and
+globals named with `data` become `A_<name>` constants. Contributions of names
+are very welcome — they're the most useful way to help. Addresses are the
+link-time addresses you'd see in a disassembler (IDA, Ghidra) for the original EXE.
+
+### Debugging tools
+
+* `cmake -DPFD_DEBUG_TRACE=ON` builds with call tracing and a shadow stack that
+  reports any `ret` to an unexpected address.
+* `tools/difftest.py` runs the *original* machine code of a function in Unicorn
+  from a snapshot taken by the recompiled build and compares the results;
+  `tools/diffrun.py` does this for a list of functions. This is how translation
+  bugs are hunted down.
+
+## Legal
+
+This project is not affiliated with Lightshock Software, Virgin Interactive or
+their successors. Pray for Death is © its respective owners. You need your own
+legitimate copy of the game. The tools and runtime in this repository are
+released under the MIT license (see `LICENSE`).

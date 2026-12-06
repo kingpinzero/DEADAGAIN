@@ -1,0 +1,16 @@
+# generated from the user's PRAY.EXE -- never commit
+build*/
+gen/
+# game files
+*.EXE
+*.exe
+*.LIB
+*.IBK
+*.bin
+*.BIN
+*.cue
+*.iso
+# runtime output
+*.bmp
+*.wav
+__pycache__/

@@ -1,0 +1,48 @@
+cmake_minimum_required(VERSION 3.16)
+project(pfd-recomp C)
+
+# Path to the PRAY.EXE you own. The C sources are generated from it at build
+# time; nothing from the game is stored in this repository.
+set(PRAY_EXE "" CACHE FILEPATH "Path to PRAY.EXE from Pray for Death (1996)")
+if(NOT PRAY_EXE OR NOT EXISTS "${PRAY_EXE}")
+  message(FATAL_ERROR "Set -DPRAY_EXE=/path/to/PRAY.EXE (from your copy of the game)")
+endif()
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+find_package(SDL2 REQUIRED)
+
+option(PFD_DEBUG_TRACE "Call tracing, shadow-stack checks and snapshot support" OFF)
+
+set(GEN_DIR ${CMAKE_BINARY_DIR}/gen)
+set(GEN_SOURCES ${GEN_DIR}/game_dispatch.c)
+foreach(i RANGE 0 15)
+  if(i LESS 10)
+    list(APPEND GEN_SOURCES ${GEN_DIR}/game_0${i}.c)
+  else()
+    list(APPEND GEN_SOURCES ${GEN_DIR}/game_${i}.c)
+  endif()
+endforeach()
+
+file(GLOB TOOL_SOURCES ${CMAKE_SOURCE_DIR}/tools/*.py)
+add_custom_command(
+  OUTPUT ${GEN_SOURCES} ${GEN_DIR}/game_funcs.h
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/recomp.py ${PRAY_EXE} ${GEN_DIR}
+  DEPENDS ${PRAY_EXE} ${TOOL_SOURCES} ${CMAKE_SOURCE_DIR}/symbols/pray.sym
+  COMMENT "Recompiling PRAY.EXE to C"
+  VERBATIM)
+
+file(GLOB RUNTIME_SOURCES ${CMAKE_SOURCE_DIR}/runtime/*.c)
+
+add_executable(PrayForDeath WIN32 ${RUNTIME_SOURCES} ${GEN_SOURCES})
+target_include_directories(PrayForDeath PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${GEN_DIR})
+target_link_libraries(PrayForDeath PRIVATE SDL2::SDL2main SDL2::SDL2)
+if(NOT WIN32)
+  target_link_libraries(PrayForDeath PRIVATE m)
+endif()
+# The generated code relies on wrap-around arithmetic and type punning through memcpy.
+target_compile_options(PrayForDeath PRIVATE -fwrapv -fno-strict-aliasing)
+if(PFD_DEBUG_TRACE)
+  target_compile_definitions(PrayForDeath PRIVATE PFD_FNTRACE)
+endif()
+# Generated files are large and warning-heavy by nature; keep the runtime strict.
+set_source_files_properties(${GEN_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;-O1")

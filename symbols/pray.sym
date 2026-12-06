@@ -1,0 +1,146 @@
+# Symbol database for PRAY.EXE (Pray for Death, 1996, Lightshock Software)
+#
+#   func <addr> <name> [comment]   name a function
+#   hle  <addr> <name> [comment]   function replaced by a native implementation in runtime/hle.c
+#   data <addr> <name> [comment]   name a global variable (address constants become A_<name>)
+#
+# Addresses are link-time addresses as shown by a disassembler for the original EXE.
+
+# --- Watcom C runtime ---------------------------------------------------------
+func 647d4 _cstart_                 Watcom startup (DOS/4GW)
+hle  64aac _chain_intr              chain to the previous interrupt handler (stack trick with retf)
+func 64aa0 __GETDS                  reload DS inside interrupt handlers
+func 61c81 puts
+func 52589 fopen
+func 52540 _fsopen
+func 5237a __open_flags
+func 78747 __allocfp
+func 7825c __set_errno
+func 7b4fb __get_errno_ptr
+func 78345 tolower
+func 625e7 malloc
+func 625f5 _nmalloc
+func 78c7d _nfree
+func 7a903 __ExpandDGROUP
+func 7a831 __LibExpand
+func 7a6a0 __LinkUpNewMHeap
+func 7a31e __MemAllocator
+func 7a3c6 __MemFree
+func 78d0e fputs
+func 6475e _disable
+func 647cf _enable
+
+# --- game ---------------------------------------------------------------------
+func 118d0 main                     argv[1] selects language: e i f d s
+func 10a70 check_installation       reads CONFIG.DAT -> "Invalid installation!"
+
+func 25190 timer_isr                IRQ0 handler: game tick counters, chains to BIOS
+data a8570 sound_cfg_device         HMI device id from SOUND.CFG (0 = no sound)
+data 92808 tick_counter
+
+# --- computed jumps into unrolled loops (Duff's device style) -----------------
+#   cjump <base> <stride> <count>   targets are base + k*stride, k = 0..count
+cjump 53cb1 34 640                  texture span loop (34 bytes per pixel step)
+cjump 5a1e2 49 640                  texture span loop (49 bytes per pixel step)
+
+# int386x core: pushes (int_table + 3*n) and 'returns' into an "int n; ret" stub
+hle  7ba1e __int386x_dispatch       load registers from REGS/SREGS and execute int ESI
+
+# --- idle loops: backward jumps to these labels sleep until the next timer tick
+idle 15545                          main game loop frame limiter (waits for tick counter 0x91e16)
+data 91e16 game_ticks               incremented by timer_isr at the game speed rate
+
+# --- HMI SOS sound library (replaced by a native mixer, runtime/sfx.c) ---------
+hle  61ce0 sound_init               reads SOUND.CFG and starts HMI SOS; native: always succeeds
+hle  61e30 sound_shutdown
+hle  79fa9 sosDIGIStartSample       (hDriver, _SOS_START_SAMPLE *) -> sample handle or -1
+hle  7a125 sosDIGIStopSample        (hDriver, hSample)
+func 61e90 sfx_play                 play sample #n from the loaded sample table
+func 61ef0 sfx_stop_all
+func 621f0 sfx_load_bank            load an .IBK sample bank into the sample table
+func 623f0 sfx_play_loop
+func 624b0 sfx_stop_loop
+func 62aff outp
+func 64756 inp
+func 25120 set_palette              upload 256 RGB triplets (6-bit) to the VGA DAC
+func 85b7e _setvideomode            Watcom graph library
+data ae4bc sos_driver_handle
+data a8670 sample_table             100 x _SOS_START_SAMPLE (0xF0 bytes each)
+
+# --- Watcom C library (more) -----------------------------------------------------
+func 62a47 rand
+func 62a6a srand
+func 62a12 memcpy
+func 626f0 memset
+func 62af4 abs
+func 52658 fread
+func 52815 fclose
+func 5213e sprintf
+func 78e6b printf
+func 784cc open
+func 7a215 read
+func 7a207 close
+func 77556 __CHK                    stack overflow check
+func 77593 int386x
+func 64760 _dos_getvect
+func 64795 _dos_setvect
+func 629e2 exit
+func 62a89 __exit_5
+# --- low level helpers ---------------------------------------------------------
+func 529ca wait_vretrace            wait for the end and the start of vertical retrace
+func 52a2f clear_screen_buffer      fill a 320x200 buffer with a colour
+func 34920 arena_alloc              carve a block out of the big game heap (malloc'ed in main)
+func 47790 wait_ticks               busy-wait n game ticks
+func 10ad0 config_save_load
+func 10d70 table_dat_load           TABLE.DAT (high scores)
+func 111c0 table_dat_save
+func 109e0 check_cd                 looks for D:\INTROOK.CDA
+func 10a30 check_sound_cfg
+# --- CD audio (MSCDEX through DPMI 0300h) ---------------------------------------
+func 518ae cd_audio_init            allocates a DOS buffer, MSCDEX install check, drive status
+func 51cf2 mscdex_call              int 2Fh in real mode via DPMI simulate-interrupt
+func 51eed cd_audio_stop
+func 51fce cd_audio_shutdown
+func 519fa cd_audio_resume
+# --- game flow -----------------------------------------------------------------
+func 1a260 laugh_and_break_sounds
+func 24fd0 install_timer_and_keyboard  PIT at 100 Hz, IRQ0/IRQ1 handlers, mode 13h
+func 30260 keyboard_isr             IRQ1 handler: key state table at 0x9a9e0
+func 3be50 menu_load_resources      menu.ibk, FLAME/DOOR/MENU/SELP/CONF.LIB
+func 3ca90 main_menu                fire background, START / OPTIONS / FIGHTERS / TOP SCORES / CREDITS / EXIT
+func 300e0 load_fonts               nums.lib, supp.lib
+func 2ffc0 load_stuff_lib
+func 26000 fighter_load             %s.WCF frames, palette, voice bank and sound table
+func 289e0 fighter_load_voices
+func 29fe0 play_laugh
+func 26c10 blit_sprite              most used drawing routine
+func 27f40 blit_sprite_effect       palette-remapped / special sprite drawing
+func 34960 arena_load_collision     %s.wco
+func 34df0 fighter_load_extras      WIN anims, BLOOD.LIB, SPARK.LIB
+func 359b0 arena_load               %s.PRA background, %s.WBA, %s.WCO
+func 40400 fighter_select_portrait  l%s.STP, %s.PAL
+func 40870 fight_start              perf.ibk, FIGHT.IBK, start%d.ibk ("Ready to die", "Fight!")
+func 416c0 souls_chamber            limbo.ibk, LIMBO.LIB tower animation
+func 422d0 massacre_result_screen
+func 43630 fighter_cards            fighters.ibk, schede.ins
+func 47130 match_result_screen
+func 47810 tag_team_table
+func 48340 tag_team_survivors
+func 48830 fighter_load_banks       %sB.IBK, %sI.IBK
+func 4ba00 credits
+func 4c380 top_scores               PRAY.PNT
+func 4cde0 versus_result_screen
+func 4d890 story_ending             final.ins, flick.ins
+func 4e280 game_over_screen         OHNO.BKG
+func 4e450 intro_logos              intro.lib
+func 4e870 versus_screen            versus.ibk, %sVs.CDA, VERSUS.LIB
+func 4f250 win_animation            %swi.cda
+func 4ee50 play_cda_animation       .CDA full-screen animation player
+func 4f8f0 secret_minigame          BKG.PWT ... "ENERGY:" / "POINTS:"
+func 508f0 secret_select_hero       the developers as playable heroes
+func 50eb0 secret_good_ending
+func 51130 secret_bad_ending
+func 52cd0 draw_textured_quad       perspective texture mapper (unrolled span loop at 0x53cb1)
+func 59201 draw_textured_quad2      second mapper (span loop at 0x5a1e2)
+func 62fb0 cda_open
+func 63710 cda_close
