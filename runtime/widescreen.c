@@ -287,7 +287,7 @@ static void mirror_fill(uint8_t *row, const uint8_t *have, int W, int ext)
  * (0x0a = transparent), then fighters, effects and HUD. The sides are built in
  * the same layers: backdrops drawn unclipped, the view from neighbouring camera
  * positions, then the sprites that cross the edges. */
-void ws_compose(uint32_t backbuf)
+void ws_compose(uint32_t backbuf, uint32_t shown)
 {
     /* built aside: the game's blitter (called below) can let the presenter run,
      * which must still find the previous canvas */
@@ -425,7 +425,7 @@ void ws_compose(uint32_t backbuf)
     static int16_t own[WS_MAXW * 200]; static uint8_t wrote[WS_MAXW * 200], under[WS_MAXW * 200];
     for (int i = 0; i < W * 200; i++) own[i] = -1;
     for (int y = 0; y < 200; y++) {
-        memcpy(work + y * W + ext, MEM + ((backbuf + (uint32_t)y * 320) & MEM_MASK), 320);
+        memcpy(work + y * W + ext, MEM + ((shown + (uint32_t)y * 320) & MEM_MASK), 320);
         if (!frame_owner_valid) continue;
         memcpy(own + y * W + ext, frame_owner + y * 320, 320 * sizeof *own);
         memcpy(wrote + y * W + ext, frame_wrote + y * 320, 320);
@@ -455,4 +455,13 @@ void ws_compose(uint32_t backbuf)
     memcpy(ws_owner, own, (size_t)W * 200 * sizeof *own);
     memcpy(ws_wrote, wrote, (size_t)W * 200); memcpy(ws_under, under, (size_t)W * 200);
     ws_canvas_w = W;
+}
+
+/* the middle of the canvas as the game finally showed it (after its screen
+ * effects); the sides stay as composed */
+void ws_shown(const uint8_t *frame)
+{
+    int W = ws_canvas_w, ext = (W - 320) / 2;
+    if (W <= 320) return;
+    for (int y = 0; y < 200; y++) memcpy(ws_canvas + y * W + ext, frame + y * 320, 320);
 }

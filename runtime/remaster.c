@@ -136,13 +136,13 @@ void hook_blit_sprite_exit(void)
 
 static void dump_new_sprites(void);
 
-void hook_present_frame(void)
+/* a frame reaches the screen: backbuf is where it was composed, shown where
+ * the picture now is (the same, or VGA memory after a screen effect) */
+static void remaster_flip(uint32_t backbuf, uint32_t shown)
 {
-    /* the frame just composed in the back buffer is about to reach the screen */
-    uint32_t backbuf = RD32(ESP + 8);
     /* the game's own 320x200 picture: in the 640x400 mode it reaches the
      * screen doubled, the presenter prefers it as it is */
-    for (int y = 0; y < 200; y++) memcpy(flip_frame + y * 320, MEM + ((backbuf + (uint32_t)y * 320) & MEM_MASK), 320);
+    for (int y = 0; y < 200; y++) memcpy(flip_frame + y * 320, MEM + ((shown + (uint32_t)y * 320) & MEM_MASK), 320);
     flip_time = plat_ticks_us();
     draw_item_t *t = frame_list; frame_list = building; building = t;
     frame_count = nbuilding; nbuilding = 0;
@@ -152,7 +152,36 @@ void hook_present_frame(void)
     frame_owner_valid = own_dest == backbuf;
     own_reset();
     if (remaster_dump_dir()) dump_new_sprites();
-    ws_compose(backbuf);
+    ws_compose(backbuf, shown);
+}
+
+/* fights are shown by fight_flip, which uses present_frame or, with screen
+ * effects on (an option of the game: trails, warps), other routines that
+ * write the picture to VGA memory. The frame is taken at its start (at its
+ * end the back buffer already holds the next frame's arena), the picture as
+ * shown is put in the middle of the canvas at its end. */
+static int in_fight_flip;
+void hook_fight_flip(void)
+{
+    in_fight_flip = 1;
+    if (remaster_quiet) return;
+    uint32_t backbuf = RD32(A(0x9cc44));
+    remaster_flip(backbuf, backbuf);
+}
+void hook_fight_flip_exit(void)
+{
+    in_fight_flip = 0;
+    if (remaster_quiet) return;
+    uint32_t shown = RD32(A(0x9ca48));
+    for (int y = 0; y < 200; y++) memcpy(flip_frame + y * 320, MEM + ((shown + (uint32_t)y * 320) & MEM_MASK), 320);
+    ws_shown(flip_frame);
+}
+
+void hook_present_frame(void)
+{
+    if (in_fight_flip || remaster_quiet) return;
+    uint32_t backbuf = RD32(ESP + 8);
+    remaster_flip(backbuf, backbuf);
 }
 int frame_owner_valid;
 
