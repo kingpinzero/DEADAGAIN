@@ -32,6 +32,8 @@ static arena_t arena;
 int ws_width = 320;                /* canvas width requested by the presenter (320 = off) */
 uint8_t ws_canvas[WS_MAXW * 200];
 int ws_canvas_w;                   /* width of the last composed canvas (320 = not wide) */
+int16_t ws_owner[WS_MAXW * 200];   /* who drew each canvas pixel (see remaster.c) */
+uint8_t ws_wrote[WS_MAXW * 200], ws_under[WS_MAXW * 200];
 static uint32_t frame_bg_base; static int frame_bg_cam = -1000, frame_has_bg;
 static int frame_bg_index;          /* draw-list items before the arena background: backdrops */
 
@@ -122,40 +124,6 @@ void hook_arena_draw_background(void)
     frame_bg_base = base; frame_bg_cam = cam; frame_has_bg = 1; frame_bg_index = remaster_draw_index();
 }
 void hook_arena_draw_background_exit(void) { }
-
-/* --------------------------------------------------- sprites at the edges */
-#define SCRATCH 0x03c00000u
-
-/* draw one item unclipped into a 320x200 scratch area with the game's blitter,
- * twice over different backgrounds to find its transparent pixels */
-static int render_unclipped(const draw_item_t *d, uint8_t *pix, uint8_t *mask)
-{
-    if (d->w <= 0 || d->h <= 0 || d->w > 320 || d->h > 200) return 0;
-    int x = d->flip ? d->w - 1 : 0;           /* flipped sprites are positioned by their right edge */
-    static uint8_t a[64000];
-    regs_t saved = R; lazyflags_t fl = FL;
-    uint16_t segs[6]; memcpy(segs, SEG, sizeof segs);
-    for (int pass = 0; pass < 2; pass++) {
-        memset(MEM + SCRATCH, pass ? 0x55 : 0xaa, 64000);
-        ESP -= 0x400;
-        PUSH32((uint32_t)d->param); PUSH32((uint32_t)d->mode); PUSH32(SCRATCH); PUSH32(d->sprite);
-        PUSH32((uint32_t)d->flip); PUSH32(0); PUSH32((uint32_t)x);
-        PUSH32(0xdeadbeef);
-        EBX = (uint32_t)x;                       /* the blitter reads EBX uninitialised in mode 0 */
-        remaster_quiet = 1;
-        call_guest(A(0x26c10));
-        remaster_quiet = 0;
-        if (pass == 0) memcpy(a, MEM + SCRATCH, 64000);
-        else for (int i = 0; i < d->w * d->h; i++) {
-            int o = (i / d->w) * 320 + i % d->w;
-            uint8_t v = MEM[SCRATCH + o];
-            pix[i] = a[o]; mask[i] = a[o] == v;
-        }
-        R = saved;
-    }
-    FL = fl; for (int s = 0; s < 6; s++) set_seg(s, segs[s]);
-    return 1;
-}
 
 /* ----------------------------------------------------------- composition */
 /* do views j and k agree where they overlap in this band? A wrong position
@@ -301,7 +269,15 @@ void ws_compose(uint32_t backbuf)
     }
 
     /* centre: the game's own frame */
-    for (int y = 0; y < 200; y++) memcpy(work + y * W + ext, MEM + ((backbuf + (uint32_t)y * 320) & MEM_MASK), 320);
+    static int16_t own[WS_MAXW * 200]; static uint8_t wrote[WS_MAXW * 200], under[WS_MAXW * 200];
+    for (int i = 0; i < W * 200; i++) own[i] = -1;
+    for (int y = 0; y < 200; y++) {
+        memcpy(work + y * W + ext, MEM + ((backbuf + (uint32_t)y * 320) & MEM_MASK), 320);
+        if (!frame_owner_valid) continue;
+        memcpy(own + y * W + ext, frame_owner + y * 320, 320 * sizeof *own);
+        memcpy(wrote + y * W + ext, frame_wrote + y * 320, 320);
+        memcpy(under + y * W + ext, frame_under + y * 320, 320);
+    }
 
     /* layer 3: fighters, effects and HUD crossing the edges, in drawing order */
     for (int i = nback; i < frame_count; i++) {
@@ -317,10 +293,13 @@ void ws_compose(uint32_t backbuf)
                 if (sx >= 0 && sx < 320) continue;        /* the game drew that part already */
                 int cx = sx + ext; if (cx < 0 || cx >= W) continue;
                 if (!mask[y * d->w + x]) continue;
-                work[sy * W + cx] = pix[y * d->w + x];
+                int p = sy * W + cx;
+                under[p] = work[p]; work[p] = wrote[p] = pix[y * d->w + x]; own[p] = (int16_t)i;
             }
         }
     }
     memcpy(ws_canvas, work, (size_t)W * 200);
+    memcpy(ws_owner, own, (size_t)W * 200 * sizeof *own);
+    memcpy(ws_wrote, wrote, (size_t)W * 200); memcpy(ws_under, under, (size_t)W * 200);
     ws_canvas_w = W;
 }

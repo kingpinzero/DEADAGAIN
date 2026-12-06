@@ -81,9 +81,9 @@ static const char *vs_src =
 
 static const char *fs_src =
 "#version 330 core\n"
-"uniform sampler2D tSrc; uniform sampler2D tOvl;\n"
+"uniform sampler2D tSrc; uniform sampler2D tOvl; uniform sampler2D tHd;\n"
 "uniform vec2 outSize, viewPos, viewSize, srcSize, logSize;\n"
-"uniform float filt, scan, curve, mask, vign, bloom, ovlOn;\n"
+"uniform float filt, scan, curve, mask, vign, bloom, ovlOn, hdOn;\n"
 "out vec4 frag;\n"
 "vec3 px(ivec2 p) { p = clamp(p, ivec2(0), ivec2(srcSize) - 1); return texelFetch(tSrc, p, 0).rgb; }\n"
 /* sharp = point; smooth = 'sharp bilinear': a soft edge about one output pixel wide */
@@ -102,6 +102,8 @@ static const char *fs_src =
 "  if (crt) uv = warp(uv0, curve);\n"
 "  if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)))) {\n"
 "    col = sampleSrc(uv, filt > 0.5 ? 1.0 : 0.0);\n"
+/* HD sprites, premultiplied, over the picture */
+"    if (hdOn > 0.5) { vec4 h = texture(tHd, uv); col = col * (1.0 - h.a) + h.rgb; }\n"
 "    if (filt > 1.5) {\n"
 "      float y = fract(uv.y * logSize.y);\n"
 "      float beam = crt ? exp(-pow((y - 0.5) * 2.2, 2.0) * 2.5) : (y < 0.5 ? 1.0 : 0.0);\n"
@@ -126,9 +128,10 @@ static const char *fs_src =
 
 static SDL_Window *gw;
 static SDL_GLContext gctx;
-static GLuint prog, vao, tex_src, tex_ovl;
+static GLuint prog, vao, tex_src, tex_ovl, tex_hd;
+static int hd_tw, hd_th;
 static int src_tw, src_th, ovl_w, ovl_h;
-static GLint u_outSize, u_viewPos, u_viewSize, u_srcSize, u_logSize, u_filt, u_scan, u_curve, u_mask, u_vign, u_bloom, u_ovlOn;
+static GLint u_outSize, u_viewPos, u_viewSize, u_srcSize, u_logSize, u_filt, u_scan, u_curve, u_mask, u_vign, u_bloom, u_ovlOn, u_hdOn;
 
 static GLuint compile(GLenum type, const char *src)
 {
@@ -163,12 +166,13 @@ int gl_init(SDL_Window *w)
     if (!ok) { char log[2048]; p_glGetProgramInfoLog(prog, sizeof log, NULL, log); fprintf(stderr, "link: %s\n", log); return 0; }
     p_glUseProgram(prog);
 #define U(n) u_##n = p_glGetUniformLocation(prog, #n)
-    U(outSize); U(viewPos); U(viewSize); U(srcSize); U(logSize); U(filt); U(scan); U(curve); U(mask); U(vign); U(bloom); U(ovlOn);
+    U(outSize); U(viewPos); U(viewSize); U(srcSize); U(logSize); U(filt); U(scan); U(curve); U(mask); U(vign); U(bloom); U(ovlOn); U(hdOn);
 #undef U
     p_glUniform1i(p_glGetUniformLocation(prog, "tSrc"), 0);
     p_glUniform1i(p_glGetUniformLocation(prog, "tOvl"), 1);
+    p_glUniform1i(p_glGetUniformLocation(prog, "tHd"), 2);
     p_glGenVertexArrays(1, &vao); p_glBindVertexArray(vao);
-    tex_src = make_tex(GL_NEAREST); tex_ovl = make_tex(GL_NEAREST);
+    tex_src = make_tex(GL_NEAREST); tex_ovl = make_tex(GL_NEAREST); tex_hd = make_tex(GL_LINEAR);
     return 1;
 }
 
@@ -194,7 +198,8 @@ void gl_layout(int ow, int oh, int fw, int fh, int *vx, int *vy, int *vw, int *v
     *vw = w; *vh = h; *vx = (ow - w) / 2; *vy = (oh - h) / 2;
 }
 
-void gl_present(const uint32_t *rgb, int tw, int th, int fw, int fh, const uint32_t *ovl, int ovl_dirty)
+void gl_present(const uint32_t *rgb, int tw, int th, int fw, int fh, const uint32_t *ovl, int ovl_dirty,
+                const uint32_t *hd, int hd_on, int hd_y0, int hd_y1)
 {
     int ow, oh; SDL_GL_GetDrawableSize(gw, &ow, &oh);
     const settings_t *s = settings_effective();
@@ -208,6 +213,13 @@ void gl_present(const uint32_t *rgb, int tw, int th, int fw, int fh, const uint3
         if (ovl_w != ow || ovl_h != oh) { p_glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, ow, oh, 0, GL_RGBA, GL_UNSIGNED_BYTE, ovl); ovl_w = ow; ovl_h = oh; }
         else if (ovl_dirty) p_glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ow, oh, GL_RGBA, GL_UNSIGNED_BYTE, ovl);
     }
+    /* HD sprite layer: 4x the frame, only the rows that changed */
+    p_glActiveTexture(GL_TEXTURE0 + 2); p_glBindTexture(GL_TEXTURE_2D, tex_hd);
+    if (hd && (hd_tw != fw * HD_SCALE || hd_th != fh * HD_SCALE)) {
+        hd_tw = fw * HD_SCALE; hd_th = fh * HD_SCALE;
+        p_glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, hd_tw, hd_th, 0, GL_RGBA, GL_UNSIGNED_BYTE, hd);
+    } else if (hd && hd_y1 > hd_y0)
+        p_glTexSubImage2D(GL_TEXTURE_2D, 0, 0, hd_y0, hd_tw, hd_y1 - hd_y0, GL_RGBA, GL_UNSIGNED_BYTE, hd + (size_t)hd_y0 * hd_tw);
     int vx, vy, vw, vh; gl_layout(ow, oh, fw, fh, &vx, &vy, &vw, &vh);
     p_glUniform2f(u_outSize, (float)ow, (float)oh);
     p_glUniform2f(u_viewPos, (float)vx, (float)vy); p_glUniform2f(u_viewSize, (float)vw, (float)vh);
@@ -216,6 +228,7 @@ void gl_present(const uint32_t *rgb, int tw, int th, int fw, int fh, const uint3
     p_glUniform1f(u_curve, s->curvature / 100.0f * 0.6f); p_glUniform1f(u_mask, s->mask ? 0.35f : 0.0f);
     p_glUniform1f(u_vign, s->vignette ? 0.35f : 0.0f); p_glUniform1f(u_bloom, s->glow ? 1.0f : 0.0f);
     p_glUniform1f(u_ovlOn, ovl ? 1.0f : 0.0f);
+    p_glUniform1f(u_hdOn, hd && hd_on ? 1.0f : 0.0f);
     p_glDrawArrays(GL_TRIANGLES, 0, 3);
     SDL_GL_SwapWindow(gw);
 }

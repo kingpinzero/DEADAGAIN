@@ -56,7 +56,7 @@ DOSBox bundles); otherwise set `PFD_CUE=/path/to/image.cue`.
 
 | Key | |
 |---|---|
-| F1 | settings menu (the game pauses): display, filters, widescreen, volumes, language |
+| F1 | settings menu (the game pauses): display, filters, widescreen, HD sprites, volumes, restart |
 | F2 | classic ↔ remastered picture (any time, also mid-fight) |
 | F3 | next filter: sharp, smooth, scanlines, CRT |
 | F4 | show the draw list (what the game drew this frame: fighters, HUD, foreground) |
@@ -130,7 +130,19 @@ What exists so far:
 * **Settings menu** (`runtime/menu.c`, F1). Same look as the SSF2T remaster's
   menu, drawn at the window's resolution with stb_truetype and two OFL fonts
   (Anton, Barlow Semi Condensed, in `res/fonts`, embedded at build time).
-* **Widescreen** (`runtime/widescreen.c`, experimental). An arena is ~90
+* **HD sprites** (`runtime/hd.c`, `tools/hd_sprites.py`). Play once with
+  `PFD_DUMP_SPRITES=<folder>`: every sprite is saved, drawn by the game's own
+  blitter. `tools/hd_sprites.py <folder> <game>/hd [--upscaler CMD]` makes 4x
+  versions (built-in Scale4x, or any external upscaler such as Real-ESRGAN)
+  and stores them as colour *indices* plus alpha, so that the game's palette
+  fades, flashes and lighting tables still apply: each frame the original's
+  indices are compared with what the game wrote, which gives the remapping.
+  The presenter draws the HD layer at 4x over the picture, following an owner
+  map (which draw-list item put each pixel there, taken by comparing the target
+  before and after every draw), so the stacking of the original frame is kept.
+  The HD files come from the user's copy of the game and stay with them.
+* **Widescreen** (`runtime/widescreen.c`, experimental). Fights only: menus and
+  the other screens stay 4:3. An arena is ~90
   pre-rendered 320x200 views, one per camera position, drawn by
   `arena_draw_background`. On the first draw all views are decoded and the
   horizontal offset between neighbouring views is measured in 8-line bands

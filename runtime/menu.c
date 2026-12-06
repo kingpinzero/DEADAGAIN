@@ -20,80 +20,85 @@ static int dirty = 1, tab, sel, top;
 static char msg[128];
 
 /* ------------------------------------------------------------- strings */
-#define L(it, en) { it, en }
 enum { TAB_VIDEO, TAB_REMASTER, TAB_AUDIO, TAB_SYSTEM, TAB_COUNT };
-static const char *tab_names[TAB_COUNT][2] = { L("Video", "Video"), L("Remaster", "Remaster"), L("Audio", "Audio"), L("Sistema", "System") };
-static const char *s_title[2] = L("IMPOSTAZIONI", "SETTINGS");
-static const char *s_help[2] = L("Tab: scheda      Su/Gi\xc3\xb9: scegli      Sx/Dx: cambia      Invio: conferma      F1/Esc: chiudi",
-                                 "Tab: section      Up/Down: select      Left/Right: change      Enter: confirm      F1/Esc: close");
-#define T(s) ((s)[cfg.lang])
+static const char *tab_names[TAB_COUNT] = { "Video", "Remaster", "Audio", "System" };
+static const char *s_title = "SETTINGS";
+static const char *s_help = "Tab: section      Up/Down: select      Left/Right: change      Enter: confirm      F1/Esc: close";
+#define T(s) (s)
 
 /* --------------------------------------------------------------- items */
 enum { IT_HDR, IT_CHOICE, IT_PERC, IT_ACTION };
 typedef struct {
     int type;
-    const char *label[2];
+    const char *label;
     int *val;
-    const char *const (*choices)[2];   /* IT_CHOICE: choices[n][lang] */
+    const char *const *choices;        /* IT_CHOICE */
     int nchoices;
     void (*action)(void);
 } item_t;
 
-static const char *const c_noyes[][2] = { L("No", "Off"), L("S\xc3\xac", "On") };
-static const char *const c_screen[][2] = { L("Finestra", "Window"), L("Schermo intero", "Fullscreen") };
-static const char *const c_aspect[][2] = { L("4:3", "4:3"), L("4:3 multipli interi", "4:3 integer"), L("Allunga", "Stretch") };
-static const char *const c_wide[][2] = { L("No (4:3)", "Off (4:3)"), L("16:9", "16:9"), L("Adatta alla finestra", "Fit the window") };
-static const char *const c_filter[][2] = { L("Nitido", "Sharp"), L("Morbido", "Smooth"), L("Scanline", "Scanlines"), L("CRT", "CRT") };
-static const char *const c_picture[][2] = { L("Rimasterizzata", "Remastered"), L("Classica (1996)", "Classic (1996)") };
-static const char *const c_lang[][2] = { L("Italiano", "Italiano"), L("English", "English") };
+static const char *const c_noyes[] = { "Off", "On" };
+static const char *const c_screen[] = { "Window", "Fullscreen" };
+static const char *const c_aspect[] = { "4:3", "4:3 integer", "Stretch" };
+static const char *const c_wide[] = { "Off (4:3)", "16:9", "Fit the window" };
+static const char *const c_filter[] = { "Sharp", "Smooth", "Scanlines", "CRT" };
+static const char *const c_picture[] = { "Remastered", "Classic (1996)" };
 
 static void act_defaults(void)
 {
-    int lang = cfg.lang, fs = cfg.fullscreen;
+    int fs = cfg.fullscreen;
     settings_t d = { .aspect = 0, .filter = 1, .scanline = 50, .curvature = 30, .mask = 1, .glow = 1, .vignette = 1, .vsync = 1,
-                     .widescreen = 0, .xbr = 1, .music = 100, .sound = 100 };
-    cfg = d; cfg.lang = lang; cfg.fullscreen = fs;
-    snprintf(msg, sizeof msg, "%s", cfg.lang ? "Defaults restored" : "Impostazioni predefinite ripristinate");
+                     .widescreen = 0, .xbr = 1, .hd = 1, .music = 100, .sound = 100 };
+    cfg = d; cfg.fullscreen = fs;
+    snprintf(msg, sizeof msg, "Defaults restored");
 }
 static int quit_armed;
 static void act_quit(void)
 {
-    if (!quit_armed) { quit_armed = 1; snprintf(msg, sizeof msg, "%s", cfg.lang ? "Press Enter again to quit" : "Premi di nuovo Invio per uscire"); return; }
+    if (!quit_armed) { quit_armed = 1; snprintf(msg, sizeof msg, "Press Enter again to quit"); return; }
     settings_save(); plat_quit(); exit(0);
+}
+void plat_restart(void);
+static void act_restart(void)
+{
+    /* the game starts over from its title: what doesn't change while playing
+     * is set up again from the saved settings */
+    settings_save(); plat_restart();
 }
 
 #define CHOICES(arr) arr, (int)(sizeof arr / sizeof *arr)
 static const item_t items_video[] = {
-    { IT_HDR, L("Schermo", "Display") },
-    { IT_CHOICE, L("Modalit\xc3\xa0", "Mode"), &cfg.fullscreen, CHOICES(c_screen) },
-    { IT_CHOICE, L("Proporzioni", "Aspect ratio"), &cfg.aspect, CHOICES(c_aspect) },
-    { IT_CHOICE, L("Widescreen (sperimentale)", "Widescreen (experimental)"), &cfg.widescreen, CHOICES(c_wide) },
-    { IT_CHOICE, L("Vsync", "Vsync"), &cfg.vsync, CHOICES(c_noyes) },
-    { IT_HDR, L("Filtro", "Filter") },
-    { IT_CHOICE, L("Filtro", "Filter"), &cfg.filter, CHOICES(c_filter) },
-    { IT_PERC, L("Intensit\xc3\xa0 scanline", "Scanline strength"), &cfg.scanline },
-    { IT_PERC, L("Curvatura", "Curvature"), &cfg.curvature },
-    { IT_CHOICE, L("Maschera fosfori", "Phosphor mask"), &cfg.mask, CHOICES(c_noyes) },
-    { IT_CHOICE, L("Bagliore", "Glow"), &cfg.glow, CHOICES(c_noyes) },
-    { IT_CHOICE, L("Vignettatura", "Vignette"), &cfg.vignette, CHOICES(c_noyes) },
+    { IT_HDR, "Display" },
+    { IT_CHOICE, "Mode", &cfg.fullscreen, CHOICES(c_screen) },
+    { IT_CHOICE, "Aspect ratio", &cfg.aspect, CHOICES(c_aspect) },
+    { IT_CHOICE, "Widescreen (experimental)", &cfg.widescreen, CHOICES(c_wide) },
+    { IT_CHOICE, "Vsync", &cfg.vsync, CHOICES(c_noyes) },
+    { IT_HDR, "Filter" },
+    { IT_CHOICE, "Filter", &cfg.filter, CHOICES(c_filter) },
+    { IT_PERC, "Scanline strength", &cfg.scanline },
+    { IT_PERC, "Curvature", &cfg.curvature },
+    { IT_CHOICE, "Phosphor mask", &cfg.mask, CHOICES(c_noyes) },
+    { IT_CHOICE, "Glow", &cfg.glow, CHOICES(c_noyes) },
+    { IT_CHOICE, "Vignette", &cfg.vignette, CHOICES(c_noyes) },
 };
 static const item_t items_remaster[] = {
-    { IT_HDR, L("Grafica", "Graphics") },
-    { IT_CHOICE, L("Immagine (F2)", "Picture (F2)"), &cfg.classic, CHOICES(c_picture) },
-    { IT_CHOICE, L("Smussatura pixel art (2xBR)", "Pixel art smoothing (2xBR)"), &cfg.xbr, CHOICES(c_noyes) },
-    { IT_HDR, L("Diagnostica", "Diagnostics") },
-    { IT_CHOICE, L("Riquadri degli sprite (F4)", "Sprite boxes (F4)"), &show_drawlist, CHOICES(c_noyes) },
+    { IT_HDR, "Graphics" },
+    { IT_CHOICE, "Picture (F2)", &cfg.classic, CHOICES(c_picture) },
+    { IT_CHOICE, "Pixel art smoothing (2xBR)", &cfg.xbr, CHOICES(c_noyes) },
+    { IT_CHOICE, "HD sprites (hd folder)", &cfg.hd, CHOICES(c_noyes) },
+    { IT_HDR, "Diagnostics" },
+    { IT_CHOICE, "Sprite boxes (F4)", &show_drawlist, CHOICES(c_noyes) },
 };
 static const item_t items_audio[] = {
-    { IT_HDR, L("Volume", "Volume") },
-    { IT_PERC, L("Musica (CD)", "Music (CD)"), &cfg.music },
-    { IT_PERC, L("Effetti", "Sound effects"), &cfg.sound },
+    { IT_HDR, "Volume" },
+    { IT_PERC, "Music (CD)", &cfg.music },
+    { IT_PERC, "Sound effects", &cfg.sound },
 };
 static const item_t items_system[] = {
-    { IT_HDR, L("Generale", "General") },
-    { IT_CHOICE, L("Lingua", "Language"), &cfg.lang, CHOICES(c_lang) },
-    { IT_ACTION, L("Ripristina predefiniti", "Restore defaults"), .action = act_defaults },
-    { IT_ACTION, L("Esci dal gioco", "Quit the game"), .action = act_quit },
+    { IT_HDR, "General" },
+    { IT_ACTION, "Restore defaults", .action = act_defaults },
+    { IT_ACTION, "Restart the game", .action = act_restart },
+    { IT_ACTION, "Quit the game", .action = act_quit },
 };
 static const struct { const item_t *it; int n; } tabs[TAB_COUNT] = {
     { CHOICES(items_video) }, { CHOICES(items_remaster) },
@@ -283,7 +288,7 @@ static void upper(char *d, const char *s)   /* ASCII and accented Latin-1 letter
 static void item_value(const item_t *it, char *v, size_t n)
 {
     v[0] = 0;
-    if (it->type == IT_CHOICE) { int k = *it->val; if (k < 0 || k >= it->nchoices) k = 0; snprintf(v, n, "%s", it->choices[k][cfg.lang]); }
+    if (it->type == IT_CHOICE) { int k = *it->val; if (k < 0 || k >= it->nchoices) k = 0; snprintf(v, n, "%s", it->choices[k]); }
     else if (it->type == IT_PERC) snprintf(v, n, "%d%%", *it->val);
 }
 

@@ -18,7 +18,8 @@ void plat_screenshot_hd(const char *path, int boxes);
 int gl_init(SDL_Window *w);
 void gl_set_vsync(int on);
 void gl_layout(int ow, int oh, int fw, int fh, int *vx, int *vy, int *vw, int *vh);
-void gl_present(const uint32_t *rgb, int tw, int th, int fw, int fh, const uint32_t *ovl, int ovl_dirty);
+void gl_present(const uint32_t *rgb, int tw, int th, int fw, int fh, const uint32_t *ovl, int ovl_dirty,
+                const uint32_t *hd, int hd_on, int hd_y0, int hd_y1);
 void gl_screenshot(const char *path);
 void scale_2xbr(const uint32_t *src, int w, int h, uint32_t *dst);
 
@@ -117,7 +118,7 @@ static void script_step(void)
 
 static void update_title(void)
 {
-    if (win) SDL_SetWindowTitle(win, cfg.lang ? "Pray for Death   [F1 settings]" : "Pray for Death   [F1 impostazioni]");
+    if (win) SDL_SetWindowTitle(win, "Pray for Death   [F1 settings]");
 }
 
 static void events(void)
@@ -303,7 +304,8 @@ static void present_now(int force)
     static uint32_t key_last;
     if (headless || !last_w || !win) return;
     const settings_t *s = settings_effective();
-    uint32_t key = (uint32_t)(s->xbr * 1 + menu_open * 2 + show_drawlist * 4);
+    uint32_t key = (uint32_t)(s->xbr * 1 + menu_open * 2 + show_drawlist * 4 + s->hd * 8);
+    static uint32_t key_hd = ~0u;
     int w = last_w, h = last_h;
     int ow, oh;
     if (use_gl) SDL_GL_GetDrawableSize(win, &ow, &oh); else SDL_GetRendererOutputSize(ren, &ow, &oh);
@@ -317,7 +319,15 @@ static void present_now(int force)
         if (new_frame || !scaled) scale_2xbr(rgb, w, h, big);
         src = big; tw = w * 2; th = h * 2; scaled = 1;
     } else scaled = 0;
-    if (use_gl) gl_present(new_frame || force ? src : NULL, tw, th, w, h, ovl, odirty);
+    /* HD sprites: rebuilt with each new frame */
+    static uint32_t *hd_layer; static int hd_on;
+    int hd_y0 = 0, hd_y1 = 0;
+    if (use_gl && (new_frame || key != key_hd)) {
+        key_hd = key;
+        if (s->hd) hd_on = hd_build(last_px, w, h, last_pal, &hd_layer, &hd_y0, &hd_y1);
+        else hd_on = 0;
+    }
+    if (use_gl) gl_present(new_frame || force ? src : NULL, tw, th, w, h, ovl, odirty, hd_layer, hd_on, hd_y0, hd_y1);
     else sdl_present(src, tw, th, ovl, odirty);
     new_frame = 0;
 }

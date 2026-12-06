@@ -11,8 +11,8 @@ typedef struct {
     int mask, glow, vignette, vsync;
     int widescreen;   /* 0 off (4:3), 1 16:9, 2 fit the window */
     int xbr;          /* 2xBR smoothing of the pixel art before the filter */
+    int hd;           /* HD replacement sprites (folder hd, see hd.c) */
     int music, sound; /* volumes, % */
-    int lang;         /* 0 Italiano, 1 English */
     int classic;      /* F2: the original picture, exactly as in 1996 */
 } settings_t;
 

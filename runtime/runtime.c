@@ -395,8 +395,10 @@ static const char *find_cue(const char *dir)
     return buf;
 }
 
+int rt_argc; char **rt_argv;
 int main(int argc, char **argv)
 {
+    rt_argc = argc; rt_argv = argv;
     const char *dir = find_game_dir(argc, argv);
     rt_trace = getenv("PFD_TRACE") ? atoi(getenv("PFD_TRACE")) : 0;
 #ifdef PFD_FNTRACE
