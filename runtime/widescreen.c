@@ -265,21 +265,39 @@ static int refine_offset(int cam, int j, int band, int side, int est)
     return worst_e - best_e > 100 ? best : est;     /* no clear answer: keep the estimate */
 }
 
-/* fill the holes of a row (have[c] == 0) outside the centre by mirroring what
- * is next to them: past the end of what was ever rendered, a reflection reads
- * better than a flat colour */
-static void mirror_fill(uint8_t *row, const uint8_t *have, int W, int ext)
+/* darker versions of each palette colour: dark[l][c], l = 0..8 (8 = black) */
+static uint8_t dark[9][256];
+static void build_dark(const uint8_t *pal)
+{
+    static uint8_t last[768]; static int built;
+    if (built && !memcmp(last, pal, 768)) return;
+    memcpy(last, pal, 768); built = 1;
+    for (int l = 0; l <= 8; l++)
+        for (int c = 0; c < 256; c++) {
+            int r = pal[c * 3] * (8 - l) / 8, g = pal[c * 3 + 1] * (8 - l) / 8, b = pal[c * 3 + 2] * (8 - l) / 8;
+            int best = c, be = 1 << 30;
+            for (int k = 0; k < 256; k++) {
+                int dr = pal[k * 3] - r, dg = pal[k * 3 + 1] - g, db = pal[k * 3 + 2] - b, e = dr * dr + dg * dg + db * db;
+                if (e < be) { be = e; best = k; }
+            }
+            dark[l][c] = (uint8_t)best;
+        }
+}
+
+/* fill the holes of a row outside the centre (have[c] == 0): past the end of
+ * what was ever rendered the last real pixel fades to black. (A mirror image
+ * looked richer but moves the wrong way when the camera or the zoom moves.) */
+#define FADE 24
+static void fade_fill(uint8_t *row, const uint8_t *have, int W, int ext)
 {
     for (int side = -1; side <= 1; side += 2) {
-        int g = side < 0 ? ext - 1 : ext + 320;            /* first column of the gap */
-        while (g >= 0 && g < W && have[g]) g += side;
-        int e = g - side;                                  /* mirror axis: last good column */
-        for (int c = g; c >= 0 && c < W; c += side) {
-            if (have[c]) continue;
-            int m = 2 * e - c;
-            while (m >= 0 && m < W && !have[m]) m -= side;  /* holes: step back towards the centre */
-            if (m < 0 || m >= W) m = e;
-            row[c] = row[m];
+        int c = side < 0 ? ext - 1 : ext + 320, d = 0;
+        uint8_t last = row[c - side];
+        for (; c >= 0 && c < W; c += side) {
+            if (have[c]) { last = row[c]; d = 0; continue; }
+            d++;
+            int l = d * 8 / FADE; if (l > 8) l = 8;
+            row[c] = last == 0x0a ? 0x0a : dark[l][last];
         }
     }
 }
@@ -319,7 +337,7 @@ void ws_compose(uint32_t backbuf, uint32_t shown)
     if (W <= 320 || !showing || frame_bg_base != arena.base || cam < 0 || cam >= arena.n || arena.mode < 0) {
         /* while an arena is on screen, say why the frame stays 4:3 (once a second) */
         static uint64_t said;
-        if (arena.n && now - bg_time < 30000000 && now - said > 1000000) {
+        if (W > 320 && arena.n && now - bg_time < 30000000 && now - said > 1000000) {
             said = now;
             fprintf(stderr, "widescreen: 4:3 frame: width %d, showing %d, arena drawn %dms ago, base %x/%x, camera %d/%d, mode %d\n",
                     W, showing, (int)((now - bg_time) / 1000), frame_bg_base, arena.base, cam, arena.n, arena.mode);
@@ -332,6 +350,7 @@ void ws_compose(uint32_t backbuf, uint32_t shown)
      * the shades next to it; never meant to be seen */
     uint8_t pal[768], is_void[256];
     video_palette_rgb(pal);
+    build_dark(pal);
     int purple_void = pal[2] >= 40 && pal[2] > pal[0] + 10 && pal[2] > pal[1] + 30;   /* not every palette has it */
     for (int i = 0; i < 256; i++) {
         int dr = pal[i * 3] - pal[0], dg = pal[i * 3 + 1] - pal[1], db = pal[i * 3 + 2] - pal[2];
@@ -340,7 +359,7 @@ void ws_compose(uint32_t backbuf, uint32_t shown)
 
     /* layer 1: what lies behind the arena: in the middle exactly what the game
      * had drawn before it (clear colour, sky, backdrops); at the sides the
-     * backdrop sprites drawn unclipped, and a mirror of the rest */
+     * backdrop sprites drawn unclipped, fading to black past them */
     memset(back, 0x10, (size_t)W * 200);
     memset(back_have, 0, (size_t)W * 200);
     for (int y = 0; y < 200; y++) {
@@ -361,7 +380,7 @@ void ws_compose(uint32_t backbuf, uint32_t shown)
             }
         }
     }
-    for (int y = 0; y < 200; y++) mirror_fill(back + y * W, back_have + y * W, W, ext);
+    for (int y = 0; y < 200; y++) fade_fill(back + y * W, back_have + y * W, W, ext);
 
     /* layer 2: the arena view, from the camera positions next to this one.
      * For each side one view is used for the whole height, so that the side
@@ -371,7 +390,7 @@ void ws_compose(uint32_t backbuf, uint32_t shown)
      * agree with each other; each band names the nearest one reaching the
      * outer edge; the side takes the most named. Its exact offset in each
      * band comes from matching the strip along the screen's edge, so the
-     * seam is continuous. Bands it can't serve are mirrored. */
+     * seam is continuous. Bands it can't serve fade to black. */
     int sel_view[2], sel_off[2][NBANDS];
     for (int s2 = 0; s2 < 2; s2++) {
         int side = s2 ? 1 : -1;
@@ -417,7 +436,7 @@ void ws_compose(uint32_t backbuf, uint32_t shown)
                 if (!is_void[v]) { row[cx] = v; have[cx] = 1; }
             }
         }
-        mirror_fill(row, have, W, ext);
+        fade_fill(row, have, W, ext);
         uint8_t *out = work + y * W;
         for (int c = 0; c < W; c++) out[c] = row[c] != 0x0a ? row[c] : back[y * W + c];
     }

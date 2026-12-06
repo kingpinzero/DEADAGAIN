@@ -51,7 +51,7 @@ static void act_defaults(void)
     int fs = cfg.fullscreen;
     settings_t d = { .aspect = 0, .filter = 1, .scanline = 50, .curvature = 30, .mask = 1, .glow = 1, .vignette = 1, .vsync = 1,
                      .widescreen = 0, .xbr = 1, .hd = 1, .music = 100, .sound = 100,
-                     .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 10, .move_r2 = 11 };
+                     .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 11, .move_r2 = 12 };
     cfg = d; cfg.fullscreen = fs;
     snprintf(msg, sizeof msg, "Defaults restored");
 }
@@ -389,7 +389,9 @@ int menu_render(uint32_t *out, int W, int H)
     const char *help = msg[0] ? msg : T(s_help);
     char coll[1300];
     if (!msg[0] && tab == TAB_CONTROLS) {
-        snprintf(coll, sizeof coll, "%d pad(s) connected.  Inputs: U D B F = directions facing right, 1-4 = attacks (X Y A B)", pad_count());
+        char fs[160];
+        if (pad_fighter_summary(0, fs, sizeof fs)) snprintf(coll, sizeof coll, "%d pad(s).  %s.  B/F = back/forward, SP HP SK HK = X Y A B", pad_count(), fs);
+        else snprintf(coll, sizeof coll, "%d pad(s) connected.  The moves of your fighter show here during a fight", pad_count());
         help = coll;
     }
     if (!msg[0] && tab == TAB_REMASTER && remaster_dump_dir()) {

@@ -161,7 +161,7 @@ What exists so far:
   that far and agrees with its neighbours, then fighters/effects/HUD that cross
   the edges, redrawn unclipped with the game's blitter. Where no view ever
   rendered anything (the ends of the camera path, the renderer's void) the
-  picture is mirrored. Most arenas look right; some show artefacts at the far
+  last real pixel fades to black. Most arenas look right; some show artefacts at the far
   edges.
   Arena data is fingerprinted (every arena loads at the same address), views
   that decode to noise are dropped, whether "keep" pixels mean transparent or

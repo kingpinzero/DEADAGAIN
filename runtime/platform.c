@@ -369,11 +369,14 @@ static void audio_cb(void *u, Uint8 *stream, int len)
 
 void plat_audio_init(void)
 {
-    SDL_AudioSpec want = { 0 }, have;
+    SDL_AudioSpec want = { 0 };
     want.freq = 44100; want.format = AUDIO_S16LSB; want.channels = 2; want.samples = 2048; want.callback = audio_cb;
-    /* the legacy device API lets sfx.c use SDL_LockAudio() */
-    audio_dev = SDL_OpenAudio(&want, &have) == 0 ? 1 : 0;
+    /* the legacy device API lets sfx.c use SDL_LockAudio(). No "obtained"
+     * spec: SDL then converts to exactly this format (with one, it may hand
+     * over e.g. 48 kHz float, as WASAPI does, and the mix would be garbage) */
+    audio_dev = SDL_OpenAudio(&want, NULL) == 0 ? 1 : 0;
     if (audio_dev) { SDL_PauseAudio(0); audio_active = 1; }
+    fprintf(stderr, "audio: %s (%s)\n", audio_dev ? "on" : SDL_GetError(), SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "no driver");
 }
 
 static Uint32 tick_cb(Uint32 interval, void *p) { (void)p; rt_pending = 1; return interval; }

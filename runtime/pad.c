@@ -54,39 +54,96 @@ static void send(int p, int k, int down)
 }
 
 /* ------------------------------------------------------------------ moves */
-/* the moves a shoulder button can play, by the game's move id (the same ids
- * for every fighter; the names are ours: the game has none) */
-static const uint32_t move_ids[PAD_NMOVES] = { 0, 0x9090, 0x9091, 0x9092, 0x9093, 0x2000, 0x2001, 0x3000, 0x3001, 0x3002, 0x9094, 0x9095 };
+/* What a shoulder button can play. The game gives each move an id: specials
+ * are 0x2000-0x3006 (which ones varies by fighter), 0x9090-0x9092 the killer
+ * chain (start, then the 20- and 40-hit continuations), 0x9093 the combo
+ * breaker, 0x9094 / 0x9095 the deadly and the idiot move (0x3007 / 0x3008 in
+ * the files, renumbered by the game when it allows them). */
+enum { M_OFF, M_SPECIAL1, M_SPECIAL6 = M_SPECIAL1 + 5, M_CHAIN, M_CHAIN20, M_CHAIN40, M_BREAKER, M_DEADLY, M_IDIOT };
 const char *const pad_move_names[PAD_NMOVES] = {
-    "Off", "Special 1", "Special 2", "Special 3", "Special 4", "Move 2000", "Move 2001",
-    "Move 3000", "Move 3001", "Move 3002", "Finisher 1", "Finisher 2" };
+    "Off", "Special 1", "Special 2", "Special 3", "Special 4", "Special 5", "Special 6",
+    "Killer chain", "Killer chain: 20 hits", "Killer chain: 40 hits", "Combo breaker", "Deadly move", "Idiot move" };
 #define NMOVES PAD_NMOVES
 
-/* the input codes of a move of player p's fighter; 0 if it has none */
-static int move_codes(int p, uint32_t id, uint32_t *codes)
+static int is_special(uint32_t id) { return id >= 0x2000 && id <= 0x3006; }
+
+/* the table entry of a move of player p's fighter; -1 if none */
+static int move_entry(int p, int m)
 {
+    int nspecial = 0;
     for (int i = 0; i < 25; i++) {
-        uint32_t e = A(move_tab[p]) + 32 * i;
-        uint32_t n = RD32(e);
-        if (n == 0 || n > 6 || RD32(e + 4) != id) continue;
-        for (uint32_t k = 0; k < n; k++) codes[k] = RD32(e + 8 + 4 * k);
-        return (int)n;
+        uint32_t e = A(move_tab[p]) + 32 * i, n = RD32(e), id = RD32(e + 4);
+        if (n == 0 || n > 6) continue;
+        if (is_special(id) && m >= M_SPECIAL1 && m <= M_SPECIAL6 && nspecial++ == m - M_SPECIAL1) return i;
+        if ((m == M_CHAIN && id == 0x9090) || (m == M_CHAIN20 && id == 0x9091) || (m == M_CHAIN40 && id == 0x9092) ||
+            (m == M_BREAKER && id == 0x9093) || (m == M_DEADLY && (id == 0x9094 || id == 0x3007)) ||
+            (m == M_IDIOT && (id == 0x9095 || id == 0x3008))) return i;
     }
-    return 0;
+    return -1;
 }
 
-/* "B D F + WK" style text for the menu (directions as seen facing right) */
-int pad_move_text(int p, int slot_move, char *out, size_t n)
+static int move_codes(int p, int m, uint32_t *codes)
 {
-    uint32_t c[8]; int k = slot_move > 0 && slot_move < NMOVES ? move_codes(p, move_ids[slot_move], c) : 0;
+    int i = move_entry(p, m);
+    if (i < 0) return 0;
+    uint32_t e = A(move_tab[p]) + 32 * i, n = RD32(e);
+    for (uint32_t k = 0; k < n; k++) codes[k] = RD32(e + 8 + 4 * k);
+    return (int)n;
+}
+
+/* names from the game's manual, matched by the inputs the fighter's file
+ * really has (the manual and the move lists online have some wrong ones) */
+static const char *const fighter_names[12] = { "Cthulhu", "Sir Maelstrom", "Painbringer", "Murgan", "Pantera", "Anubis",
+                                               "Jan Fun", "Uriel", "Wolfrich", "Xenobius", "Pain", "Death" };
+static const struct { int fighter; const char *inputs, *name; } manual[] = {
+    { 0, "B D F SP", "Slime Spit" }, { 0, "F D B SK", "Strangler Tentacles" },
+    { 1, "B D F D B HP", "Mega Adze" }, { 1, "F D B SK", "Ancient Magic" },
+    { 2, "B D F SP", "Laser Smash" }, { 2, "B D F HP", "Thunder Ball" }, { 2, "F D B SP", "Thunder Slash" },
+    { 3, "B F B F HK", "Demon Roll" }, { 3, "B D B HK", "Life Mastering" }, { 3, "D F HK", "Astaroth's Rage" },
+    { 4, "B D F HP", "Lethal Blades" }, { 4, "B D F SP", "Knife of Doom" }, { 4, "F D B SP", "Psycho Maniac" },
+    { 5, "B D F SP", "Will o' the Wisp" }, { 5, "B D F HK", "Jackal Kick" }, { 5, "B D F HP", "Sphinx Enigma" },
+    { 6, "B D F SP", "Dragon Flame" }, { 6, "B D F HK HK", "Power of Chi" }, { 6, "B F HP", "Dragon's Tail" },
+    { 7, "B D F HP", "Blade's Attack" }, { 7, "F D F HK", "Wings of Death" }, { 7, "B D B SK", "Apocalypse" },
+    { 8, "F B F SP", "Hammer Stroke" }, { 8, "D B F SK", "Thunder of Thor" },
+    { 9, "D B F HP", "Spectral Globe" }, { 9, "D B F SP", "Holographic Blow" }, { 9, "F D B SP", "Icy Hurricane" },
+};
+
+static const char *code_text(uint32_t c)
+{
+    return c == 1 ? "U" : c == 4 ? "D" : c == 8 ? "B" : c == 2 ? "F" :
+           c == 0x1010 ? "SP" : c == 0x1020 ? "HP" : c == 0x1040 ? "SK" : c == 0x1080 ? "HK" : "?";
+}
+
+static int fighter_of(int p)
+{
+    int f = (int16_t)RD16(A(p ? 0xa7ee6 : 0xa7ee8));
+    return f >= 0 && f < 12 ? f : -1;
+}
+
+/* "Will o' the Wisp   B D F SP" for the menu (directions as when facing right) */
+int pad_move_text(int p, int m, char *out, size_t n)
+{
+    uint32_t c[8]; int k = m > 0 && m < NMOVES ? move_codes(p, m, c) : 0;
     out[0] = 0;
     if (!k) return 0;
-    size_t len = 0;
-    for (int i = 0; i < k && len + 6 < n; i++) {
-        const char *t = c[i] == 1 ? "U" : c[i] == 4 ? "D" : c[i] == 8 ? "B" : c[i] == 2 ? "F" :
-                        c[i] == 0x1010 ? "1" : c[i] == 0x1020 ? "2" : c[i] == 0x1040 ? "3" : c[i] == 0x1080 ? "4" : "?";
-        len += (size_t)snprintf(out + len, n - len, "%s%s", i ? " " : "", t);
-    }
+    char in[48]; size_t len = 0;
+    for (int i = 0; i < k; i++) len += (size_t)snprintf(in + len, sizeof in - len, "%s%s", i ? " " : "", code_text(c[i]));
+    const char *name = NULL; int f = fighter_of(p);
+    for (size_t i = 0; i < sizeof manual / sizeof *manual; i++)
+        if (manual[i].fighter == f && !strcmp(manual[i].inputs, in)) name = manual[i].name;
+    if (name) snprintf(out, n, "%s   %s", name, in); else snprintf(out, n, "%s", in);
+    return 1;
+}
+
+/* "Anubis: 4 specials, killer chain, combo breaker, deadly and idiot move" */
+int pad_fighter_summary(int p, char *out, size_t n)
+{
+    int f = fighter_of(p);
+    out[0] = 0;
+    if (f < 0 || move_entry(p, M_BREAKER) < 0) return 0;
+    int sp = 0; while (sp < 6 && move_entry(p, M_SPECIAL1 + sp) >= 0) sp++;
+    snprintf(out, n, "%s: %d specials%s%s%s%s", fighter_names[f], sp, move_entry(p, M_CHAIN) >= 0 ? ", killer chain" : "",
+             ", combo breaker", move_entry(p, M_DEADLY) >= 0 ? ", deadly move" : "", move_entry(p, M_IDIOT) >= 0 ? ", idiot move" : "");
     return 1;
 }
 
@@ -94,7 +151,7 @@ static void macro_start(int p, int slot_move)
 {
     player_t *q = &pl[p];
     if (q->ncodes || slot_move <= 0 || slot_move >= NMOVES) return;
-    int n = move_codes(p, move_ids[slot_move], q->codes);
+    int n = move_codes(p, slot_move, q->codes);
     if (!n) return;
     /* let go of everything the pad holds first */
     for (int k = 0; k < 10; k++) if (q->sent[k]) { send(p, k, 0); q->sent[k] = 0; }
