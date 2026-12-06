@@ -22,7 +22,9 @@ typedef struct {
     int active;
     uint32_t data, length, pos_fp, step_fp;   /* 16.16 fixed point position */
     int loop, vol_l, vol_r, bits;
+    int release;                              /* >0: fading out after a stop, frames left */
 } voice_t;
+#define RAMP 64                               /* frames of fade at the start and the end */
 static voice_t voice[VOICES];
 static uint32_t serial;
 int sfx_volume = 256;
@@ -56,7 +58,7 @@ void g_sosDIGIStartSample(void)
      * (announcer): one voice is enough, several just add up to clipping */
     uint32_t data = RD32(s + SS_DATA);
     for (int i = 0; i < VOICES; i++)
-        if (voice[i].active && voice[i].data == data && (voice[i].pos_fp >> 16) < 2048) { v = i; break; }
+        if (voice[i].active && !voice[i].release && (voice[i].data == data || voice[i].data == data + 1) && (voice[i].pos_fp >> 16) < 2048) { v = i; break; }
     if (v < 0) for (int i = 0; i < VOICES; i++) if (!voice[i].active) { v = i; break; }
     if (v < 0) v = (int)(serial++ % VOICES);      /* steal a voice */
     voice_t *p = &voice[v];
@@ -64,6 +66,10 @@ void g_sosDIGIStartSample(void)
     uint32_t vol = RD32(s + SS_VOLUME);
     p->data = RD32(s + SS_DATA); p->length = RD32(s + SS_LENGTH);
     p->bits = RD32(s + SS_BITS) == 16 ? 16 : 8;
+    /* the first and last byte of an 8-bit sample are not sound (header and
+     * trailer bytes in the game's banks): clicks if played */
+    if (p->bits == 8 && p->length > 2) { p->data++; p->length -= 2; }
+    p->release = 0;
     p->pos_fp = 0; p->step_fp = (uint32_t)(((uint64_t)rate << 16) / 44100);
     p->loop = (int32_t)RD32(s + SS_LOOPS) == -1;
     p->vol_l = (int)(vol & 0xffff); p->vol_r = (int)(vol >> 16);
@@ -93,8 +99,17 @@ void g_sosDIGIStartSample(void)
 void g_sosDIGIStopSample(void)
 {
     uint32_t h = RD32(ESP + 8);
-    if (h < VOICES) { lock(); voice[h].active = 0; unlock(); }
+    if (h < VOICES) { lock(); if (voice[h].active && !voice[h].release) voice[h].release = RAMP; unlock(); }
     EAX = 0; ESP += 4;
+}
+
+/* above 3/4 of full scale, compress smoothly towards the limit */
+static int16_t soft(int x)
+{
+    const int knee = 24576, room = 32767 - 24576;
+    int a = x < 0 ? -x : x;
+    if (a > knee) { int over = a - knee; a = knee + room * over / (over + room); }
+    return (int16_t)(x < 0 ? -a : a);
 }
 
 /* called from the audio thread; adds into out[] (stereo s16) */
@@ -110,13 +125,23 @@ void sfx_mix(int16_t *out, int frames)
                 if (p->loop) { p->pos_fp = 0; idx = 0; }
                 else { p->active = 0; break; }
             }
-            /* the game's 8-bit samples are signed (silence is 00/FF, not 80) */
-            int s = bps == 1 ? (int)(int8_t)MEM[(p->data + idx) & MEM_MASK] << 8
-                             : (int16_t)RD16(p->data + idx * 2);
-            s = s * sfx_volume / 256;
+            /* the game's 8-bit samples are signed (silence is 00/FF, not 80);
+             * linear interpolation between them (they are 11-22 kHz) */
+            uint32_t n = p->length / bps, frac = p->pos_fp & 0xffff, nx = idx + 1 < n ? idx + 1 : idx;
+            int s0 = bps == 1 ? (int)(int8_t)MEM[(p->data + idx) & MEM_MASK] << 8 : (int16_t)RD16(p->data + idx * 2);
+            int s1 = bps == 1 ? (int)(int8_t)MEM[(p->data + nx) & MEM_MASK] << 8 : (int16_t)RD16(p->data + nx * 2);
+            int s = s0 + (int)(((int64_t)(s1 - s0) * frac) >> 16);
+            /* short fades: no click at the start, the end or a stop */
+            uint32_t g = 256;
+            if (idx < RAMP) g = idx * 256 / RAMP;
+            if (!p->loop && n - idx < RAMP) { uint32_t e = (n - idx) * 256 / RAMP; if (e < g) g = e; }
+            if (p->release) { uint32_t r = (uint32_t)p->release * 256 / RAMP; if (r < g) g = r; if (--p->release == 0) { p->active = 0; break; } }
+            /* the samples are recorded at full scale: some headroom, and a soft
+             * limit instead of hard clipping when several play at once */
+            s = s * sfx_volume / 256 * (int)g / 256 * 5 / 8;
             int l = out[f * 2] + s * p->vol_l / 0x7fff, r = out[f * 2 + 1] + s * p->vol_r / 0x7fff;
-            out[f * 2] = (int16_t)(l > 32767 ? 32767 : l < -32768 ? -32768 : l);
-            out[f * 2 + 1] = (int16_t)(r > 32767 ? 32767 : r < -32768 ? -32768 : r);
+            out[f * 2] = soft(l);
+            out[f * 2 + 1] = soft(r);
             p->pos_fp += p->step_fp;
         }
     }
