@@ -229,6 +229,33 @@ static void save_rgb(const char *dir, const char *fp, const char *what, const ui
     free(o);
 }
 
+/* is the Real-ESRGAN picture at path usable for sp (right size, close to the original once reduced)? */
+static long ai_diff(const sprite_t *sp, const uint8_t *big)
+{
+    int W = sp->w * S;
+    long diff = 0, n = 0;
+    for (int y = 0; y < sp->h; y++) for (int x = 0; x < sp->w; x++) {
+        if (!sp->alpha[y * sp->w + x]) continue;
+        const uint8_t *o = sp->pal + sp->idx[y * sp->w + x] * 3;
+        for (int c = 0; c < 3; c++) {
+            int s = 0;
+            for (int j = 0; j < S; j++) for (int i2 = 0; i2 < S; i2++) s += big[((y * S + j) * W + x * S + i2) * 3 + c];
+            diff += labs((long)(s / (S * S)) - o[c]);
+        }
+        n += 3;
+    }
+    return n ? diff / n : 0;
+}
+static int ai_ok(const sprite_t *sp, const char *path)
+{
+    int w, h, c;
+    uint8_t *big = stbi_load(path, &w, &h, &c, 3);
+    if (!big) return 0;
+    int ok = w == sp->w * S && h == sp->h * S && ai_diff(sp, big) <= 28;
+    stbi_image_free(big);
+    return ok;
+}
+
 static int cmp(const void *a, const void *b) { return strcmp(*(char *const *)a, *(char *const *)b); }
 
 int main(int argc, char **argv)
@@ -270,8 +297,8 @@ int main(int argc, char **argv)
         char vp[1300]; snprintf(vp, sizeof vp, "%s" SEP "pfd-hd-version.txt", out);
         FILE *vf = fopen(vp, "r"); int ver = 0;
         if (vf) { if (fscanf(vf, "%d", &ver) != 1) ver = 0; fclose(vf); }
-        if (ver != 3) { if (!force) say("  HD sprites from an older version: making them all again\n"); force = 1; }
-        vf = fopen(vp, "w"); if (vf) { fprintf(vf, "3\n"); fclose(vf); }
+        if (ver != 4) { if (!force) say("  HD sprites from an older version: making them all again\n"); force = 1; }
+        vf = fopen(vp, "w"); if (vf) { fprintf(vf, "4\n"); fclose(vf); }
     }
     sprite_t *todo = calloc(nn ? nn : 1, sizeof *todo); int nt = 0;
     for (int i = 0; i < nn; i++) {
@@ -302,14 +329,45 @@ int main(int argc, char **argv)
     if (ai) {
         snprintf(tin, sizeof tin, "%s" SEP "hd-work-in", dir); snprintf(tout, sizeof tout, "%s" SEP "hd-work-out", dir);
         mkdir_(tin); mkdir_(tout);
-        for (int i = 0; i < nt; i++) {
-            uint8_t *rgb = rgb_for_upscaler(&todo[i]);
-            if (todo[i].debug) { char q[1400]; snprintf(q, sizeof q, "%s" SEP "%s_1_input.png", dbg, todo[i].fp); stbi_write_png(q, todo[i].w, todo[i].h, 3, rgb, todo[i].w * 3); }
-            char p[1300]; snprintf(p, sizeof p, "%s" SEP "%s.png", tin, todo[i].fp);
-            stbi_write_png(p, todo[i].w, todo[i].h, 3, rgb, todo[i].w * 3);
-            free(rgb);
+        /* in batches, each a new Real-ESRGAN process: after a GPU reset
+         * ("vkQueueSubmit failed -4") everything it still makes is black, so a
+         * batch's spoiled pictures are made again one at a time */
+        char t1in[1300], t1out[1300];
+        snprintf(t1in, sizeof t1in, "%s" SEP "hd-work-in1", dir); snprintf(t1out, sizeof t1out, "%s" SEP "hd-work-out1", dir);
+        mkdir_(t1in); mkdir_(t1out);
+        int batch = 64, retried = 0, still = 0, runs_ok = 0;
+        for (int b0 = 0; b0 < nt; b0 += batch) {
+            int b1 = b0 + batch < nt ? b0 + batch : nt;
+            for (int i = b0; i < b1; i++) {
+                uint8_t *rgb = rgb_for_upscaler(&todo[i]);
+                if (todo[i].debug) { char q[1400]; snprintf(q, sizeof q, "%s" SEP "%s_1_input.png", dbg, todo[i].fp); stbi_write_png(q, todo[i].w, todo[i].h, 3, rgb, todo[i].w * 3); }
+                char p[1300]; snprintf(p, sizeof p, "%s" SEP "%s.png", tin, todo[i].fp);
+                stbi_write_png(p, todo[i].w, todo[i].h, 3, rgb, todo[i].w * 3);
+                free(rgb);
+            }
+            printf("\r  Real-ESRGAN: %d / %d   ", b1, nt); fflush(stdout);
+            logonly("batch %d-%d\n", b0, b1 - 1);
+            runs_ok += run_upscaler(upscaler, tin, tout, model);
+            for (int i = b0; i < b1; i++) {
+                char p[1300]; snprintf(p, sizeof p, "%s" SEP "%s.png", tout, todo[i].fp);
+                if (ai_ok(&todo[i], p)) continue;
+                /* once more, alone */
+                retried++;
+                char q[1300]; snprintf(q, sizeof q, "%s" SEP "%s.png", tin, todo[i].fp);
+                char q1[1300]; snprintf(q1, sizeof q1, "%s" SEP "%s.png", t1in, todo[i].fp);
+                rename(q, q1);
+                logonly("retry %s (%dx%d) alone\n", todo[i].fp, todo[i].w, todo[i].h);
+                run_upscaler(upscaler, t1in, t1out, model);
+                char r1[1300]; snprintf(r1, sizeof r1, "%s" SEP "%s.png", t1out, todo[i].fp);
+                remove(p); rename(r1, p);
+                if (!ai_ok(&todo[i], p)) { still++; logonly("  %s still spoiled: Scale4x\n", todo[i].fp); }
+                remove(q1); rename(q1, q);
+            }
+            for (int i = b0; i < b1; i++) { char p[1300]; snprintf(p, sizeof p, "%s" SEP "%s.png", tin, todo[i].fp); remove(p); }
         }
-        if (!run_upscaler(upscaler, tin, tout, model)) { say("Real-ESRGAN failed: using the built-in Scale4x\n"); ai = 0; }
+        rmdir(t1in); rmdir(t1out);
+        say("\n  Real-ESRGAN: %d batches, %d pictures made again alone, %d still wrong\n", (nt + batch - 1) / batch, retried, still);
+        if (!runs_ok) { say("Real-ESRGAN failed: using the built-in Scale4x\n"); ai = 0; }
     } else if (nt) say("  Real-ESRGAN not found next to this program: built-in Scale4x\n");
 
     int made = 0, bad = 0;
@@ -326,20 +384,11 @@ int main(int argc, char **argv)
             /* a picture spoiled by a GPU reset (black, or far from the
              * original once reduced) is ignored: Scale4x for this sprite */
             if (big && w == W && h == H) {
-                long diff = 0, n = 0;
-                for (int y = 0; y < sp->h; y++) for (int x = 0; x < sp->w; x++) {
-                    if (!sp->alpha[y * sp->w + x]) continue;
-                    const uint8_t *o = sp->pal + sp->idx[y * sp->w + x] * 3;
-                    for (int c = 0; c < 3; c++) {
-                        int s = 0;
-                        for (int j = 0; j < S; j++) for (int i2 = 0; i2 < S; i2++) s += big[((y * S + j) * W + x * S + i2) * 3 + c];
-                        diff += labs((long)(s / (S * S)) - o[c]);
-                    }
-                    n += 3;
-                }
-                logonly("%s %dx%d: difference %ld%s\n", sp->fp, sp->w, sp->h, n ? diff / n : 0, n && diff / n > 28 ? " -> spoiled, Scale4x" : "");
+                long dv = ai_diff(sp, big), n = 1, diff = dv;
+                logonly("%s %dx%d: difference %ld%s\n", sp->fp, sp->w, sp->h, dv, dv > 28 ? " -> spoiled, Scale4x" : "");
                 if (sp->debug) { char q[1400]; snprintf(q, sizeof q, "%s" SEP "%s_2_realesrgan.png", dbg, sp->fp); stbi_write_png(q, W, H, 3, big, W * 3); }
-                if (n && diff / n > 28) { bad++; stbi_image_free(big); big = NULL; }
+                (void)n; (void)diff;
+                if (dv > 28) { bad++; stbi_image_free(big); big = NULL; }
             } else if (big) { logonly("%s: Real-ESRGAN picture %dx%d, expected %dx%d -> Scale4x\n", sp->fp, w, h, W, H); bad++; stbi_image_free(big); big = NULL; }
             else { logonly("%s: no Real-ESRGAN picture -> Scale4x\n", sp->fp); bad++; }
             if (big && w == W && h == H) {
@@ -386,7 +435,7 @@ int main(int argc, char **argv)
     }
     if (ai) { rmdir(tin); rmdir(tout); }
     if (ai && bad) say("\n  %d sprites came out wrong from Real-ESRGAN (GPU reset?): made with Scale4x.\n"
-                          "  Run again with --force --tile 64 to redo everything with smaller tiles.", bad);
+                          "  See pfd-hd-log.txt; --force --tile 64 redoes everything with smaller tiles.", bad);
 
     /* index.txt: every HD sprite in the folder */
     char p[1300]; snprintf(p, sizeof p, "%s" SEP "index.txt", out);
