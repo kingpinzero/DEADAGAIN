@@ -246,12 +246,27 @@ static long ai_diff(const sprite_t *sp, const uint8_t *big)
     }
     return n ? diff / n : 0;
 }
+/* spoiled by a GPU reset: Real-ESRGAN then writes black. A picture is
+ * spoiled when most of the sprite comes out pure black where the original
+ * isn't dark (a picture that is just different, the AI's own look, is fine) */
+static int ai_black(const sprite_t *sp, const uint8_t *big)
+{
+    int W = sp->w * S; long dark = 0, n = 0;
+    for (int y = 0; y < sp->h; y++) for (int x = 0; x < sp->w; x++) {
+        if (!sp->alpha[y * sp->w + x]) continue;
+        const uint8_t *o = sp->pal + sp->idx[y * sp->w + x] * 3;
+        if (o[0] + o[1] + o[2] < 60) continue;
+        const uint8_t *b = big + ((y * S + S / 2) * W + x * S + S / 2) * 3;
+        dark += b[0] + b[1] + b[2] < 6; n++;
+    }
+    return n > 8 && dark * 2 > n;
+}
 static int ai_ok(const sprite_t *sp, const char *path)
 {
     int w, h, c;
     uint8_t *big = stbi_load(path, &w, &h, &c, 3);
     if (!big) return 0;
-    int ok = w == sp->w * S && h == sp->h * S && ai_diff(sp, big) <= 28;
+    int ok = w == sp->w * S && h == sp->h * S && !ai_black(sp, big);
     stbi_image_free(big);
     return ok;
 }
@@ -297,8 +312,8 @@ int main(int argc, char **argv)
         char vp[1300]; snprintf(vp, sizeof vp, "%s" SEP "pfd-hd-version.txt", out);
         FILE *vf = fopen(vp, "r"); int ver = 0;
         if (vf) { if (fscanf(vf, "%d", &ver) != 1) ver = 0; fclose(vf); }
-        if (ver != 5) { if (!force) say("  HD sprites from an older version: making them all again\n"); force = 1; }
-        vf = fopen(vp, "w"); if (vf) { fprintf(vf, "5\n"); fclose(vf); }
+        if (ver != 6) { if (!force) say("  HD sprites from an older version: making them all again\n"); force = 1; }
+        vf = fopen(vp, "w"); if (vf) { fprintf(vf, "6\n"); fclose(vf); }
     }
     sprite_t *todo = calloc(nn ? nn : 1, sizeof *todo); int nt = 0;
     for (int i = 0; i < nn; i++) {
@@ -385,10 +400,11 @@ int main(int argc, char **argv)
              * original once reduced) is ignored: Scale4x for this sprite */
             if (big && w == W && h == H) {
                 long dv = ai_diff(sp, big), n = 1, diff = dv;
-                logonly("%s %dx%d: difference %ld%s\n", sp->fp, sp->w, sp->h, dv, dv > 28 ? " -> spoiled, Scale4x" : "");
+                int spoiled = ai_black(sp, big);
+                logonly("%s %dx%d: difference %ld%s\n", sp->fp, sp->w, sp->h, dv, spoiled ? " -> black (GPU reset), Scale4x" : "");
                 if (sp->debug) { char q[1400]; snprintf(q, sizeof q, "%s" SEP "%s_2_realesrgan.png", dbg, sp->fp); stbi_write_png(q, W, H, 3, big, W * 3); }
                 (void)n; (void)diff;
-                if (dv > 28) { bad++; stbi_image_free(big); big = NULL; }
+                if (spoiled) { bad++; stbi_image_free(big); big = NULL; }
             } else if (big) { logonly("%s: Real-ESRGAN picture %dx%d, expected %dx%d -> Scale4x\n", sp->fp, w, h, W, H); bad++; stbi_image_free(big); big = NULL; }
             else { logonly("%s: no Real-ESRGAN picture -> Scale4x\n", sp->fp); bad++; }
             if (big && w == W && h == H) {
