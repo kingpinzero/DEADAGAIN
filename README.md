@@ -130,7 +130,7 @@ What exists so far:
 * **Settings menu** (`runtime/menu.c`, F1). Same look as the SSF2T remaster's
   menu, drawn at the window's resolution with stb_truetype and two OFL fonts
   (Anton, Barlow Semi Condensed, in `res/fonts`, embedded at build time).
-* **HD sprites** (`runtime/hd.c`, `tools/hd_sprites.py`). Turn on F1 > Remaster >
+* **HD sprites** (`runtime/hd.c`, `tools/hd_sprites.py (or the `PrayForDeath-HD` program built alongside the game: run it next to the exe, it reads `dump/`, uses Real-ESRGAN ncnn if its folder sits next to it, else Scale4x, and writes `hd/`)`). Turn on F1 > Remaster >
   Collect sprites (or set `PFD_DUMP_SPRITES=<folder>`): every new sprite is saved
   to `dump` next to the game, drawn by the game's own
   blitter. `tools/hd_sprites.py <folder> <game>/hd [--upscaler CMD]` makes 4x

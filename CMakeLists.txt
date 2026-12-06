@@ -58,3 +58,12 @@ if(PFD_DEBUG_TRACE)
 endif()
 # Generated files are large and warning-heavy by nature; keep the runtime strict.
 set_source_files_properties(${GEN_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;-O1")
+
+# Turns the sprites collected by the game (dump/) into HD sprites (hd/).
+add_executable(PrayForDeath-HD ${CMAKE_SOURCE_DIR}/tools/pfd-hd/pfd_hd.c)
+target_include_directories(PrayForDeath-HD PRIVATE ${CMAKE_SOURCE_DIR}/third_party)
+if(NOT WIN32)
+  target_link_libraries(PrayForDeath-HD PRIVATE m)
+else()
+  target_link_options(PrayForDeath-HD PRIVATE -static)
+endif()

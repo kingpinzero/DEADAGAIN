@@ -1,0 +1,314 @@
+/* pfd_hd.c - makes the HD sprites from the sprites the game collected.
+ *
+ * Put this program next to PrayForDeath.exe and run it (double click):
+ *   - reads dump/<fp>.idx (F1 > Remaster > Collect sprites for HD)
+ *   - makes each sprite 4x larger: with Real-ESRGAN when its folder is next to
+ *     the program (realesrgan-ncnn-vulkan.exe and its models: AI upscaling on
+ *     the graphics card), otherwise with the built-in Scale4x
+ *   - brings the result back to the sprite's own colours (the HD files keep
+ *     colour indices, so the game can still fade, flash and light them)
+ *   - writes hd/<fp>.png, hd/<fp>_ref.png and hd/index.txt, read by the game
+ * Already made sprites are skipped (--force redoes them). Other options:
+ *   --builtin        don't use Real-ESRGAN even if it is there
+ *   --model NAME     Real-ESRGAN model (default realesrgan-x4plus-anime)
+ *   --dump DIR, --out DIR
+ * The HD sprites come from your copy of the game: keep them for yourself. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <string.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
+#include "stb_image.h"
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "stb_image_write.h"
+#ifdef _WIN32
+#include <direct.h>
+#include <process.h>
+#include <windows.h>
+#define SEP "\\"
+#define mkdir_(p) _mkdir(p)
+#else
+#include <unistd.h>
+#include <sys/wait.h>
+#define SEP "/"
+#define mkdir_(p) mkdir(p, 0755)
+#endif
+
+#define S 4
+
+typedef struct { char fp[16]; int w, h; uint8_t *idx, *alpha, pal[768]; } sprite_t;
+
+static int exists(const char *p) { struct stat st; return stat(p, &st) == 0; }
+
+static void exe_dir(char *out, size_t n, const char *argv0)
+{
+#ifdef _WIN32
+    GetModuleFileNameA(NULL, out, (DWORD)n);
+#else
+    ssize_t k = readlink("/proc/self/exe", out, n - 1);
+    if (k > 0) out[k] = 0; else snprintf(out, n, "%s", argv0);
+#endif
+    char *s = strrchr(out, '/'), *b = strrchr(out, '\\');
+    if (b > s) s = b;
+    if (s) *s = 0; else snprintf(out, n, ".");
+}
+
+static int read_idx(const char *path, sprite_t *sp)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    char magic[4]; int16_t wh[2];
+    int ok = fread(magic, 1, 4, f) == 4 && !memcmp(magic, "PFDI", 4) && fread(wh, 2, 2, f) == 2 && wh[0] > 0 && wh[1] > 0;
+    if (ok) {
+        sp->w = wh[0]; sp->h = wh[1];
+        size_t n = (size_t)sp->w * sp->h;
+        sp->idx = malloc(n); sp->alpha = malloc(n);
+        ok = fread(sp->idx, 1, n, f) == n && fread(sp->alpha, 1, n, f) == n && fread(sp->pal, 1, 768, f) == 768;
+    }
+    fclose(f);
+    return ok;
+}
+
+/* EPX / Scale2x on 16-bit values (-1 = transparent) */
+static int16_t *scale2x(const int16_t *a, int w, int h)
+{
+    int16_t *o = malloc((size_t)w * h * 8);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            int16_t E = a[y * w + x];
+            int16_t B = y ? a[(y - 1) * w + x] : E, H = y < h - 1 ? a[(y + 1) * w + x] : E;
+            int16_t D = x ? a[y * w + x - 1] : E, F = x < w - 1 ? a[y * w + x + 1] : E;
+            int16_t e0 = E, e1 = E, e2 = E, e3 = E;
+            if (B != H && D != F) {
+                if (D == B) e0 = D;
+                if (B == F) e1 = F;
+                if (D == H) e2 = D;
+                if (H == F) e3 = F;
+            }
+            int W = w * 2;
+            o[(2 * y) * W + 2 * x] = e0; o[(2 * y) * W + 2 * x + 1] = e1;
+            o[(2 * y + 1) * W + 2 * x] = e2; o[(2 * y + 1) * W + 2 * x + 1] = e3;
+        }
+    return o;
+}
+
+static int16_t *scale4x(const sprite_t *sp)
+{
+    size_t n = (size_t)sp->w * sp->h;
+    int16_t *a = malloc(n * 2);
+    for (size_t i = 0; i < n; i++) a[i] = sp->alpha[i] ? sp->idx[i] : -1;
+    int16_t *b = scale2x(a, sp->w, sp->h), *c = scale2x(b, sp->w * 2, sp->h * 2);
+    free(a); free(b);
+    return c;
+}
+
+/* the picture given to the upscaler: transparent pixels take the colour of
+ * their neighbours, so no dark fringe creeps into the edges */
+static uint8_t *rgb_for_upscaler(const sprite_t *sp)
+{
+    int w = sp->w, h = sp->h;
+    uint8_t *rgb = calloc((size_t)w * h, 3), *have = calloc((size_t)w * h, 1);
+    for (int i = 0; i < w * h; i++) if (sp->alpha[i]) { memcpy(rgb + i * 3, sp->pal + sp->idx[i] * 3, 3); have[i] = 1; }
+    for (int pass = 0; pass < 6; pass++) {
+        uint8_t *nh = malloc((size_t)w * h); memcpy(nh, have, (size_t)w * h);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            int i = y * w + x; if (have[i]) continue;
+            int sum[3] = { 0, 0, 0 }, k = 0;
+            for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+                int X = x + dx, Y = y + dy;
+                if (X < 0 || Y < 0 || X >= w || Y >= h || !have[Y * w + X]) continue;
+                for (int c = 0; c < 3; c++) sum[c] += rgb[(Y * w + X) * 3 + c];
+                k++;
+            }
+            if (k) { for (int c = 0; c < 3; c++) rgb[i * 3 + c] = (uint8_t)(sum[c] / k); nh[i] = 1; }
+        }
+        free(have); have = nh;
+    }
+    free(have);
+    return rgb;
+}
+
+/* nearest of the sprite's own colours, with a cache on 5-bit RGB */
+static uint8_t nearest(const sprite_t *sp, const int *cols, int ncols, int16_t *cache, const uint8_t *px)
+{
+    int key = (px[0] >> 3) << 10 | (px[1] >> 3) << 5 | (px[2] >> 3);
+    if (cache[key] >= 0) return (uint8_t)cache[key];
+    int best = cols[0], be = 1 << 30;
+    for (int k = 0; k < ncols; k++) {
+        const uint8_t *p = sp->pal + cols[k] * 3;
+        int dr = p[0] - px[0], dg = p[1] - px[1], db = p[2] - px[2], e = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+        if (e < be) { be = e; best = cols[k]; }
+    }
+    cache[key] = (int16_t)best;
+    return (uint8_t)best;
+}
+
+static int write_la(const char *path, const uint8_t *idx, const uint8_t *alpha, int w, int h)
+{
+    uint8_t *la = malloc((size_t)w * h * 2);
+    for (int i = 0; i < w * h; i++) { la[i * 2] = idx[i]; la[i * 2 + 1] = alpha[i]; }
+    int ok = stbi_write_png(path, w, h, 2, la, w * 2);
+    free(la);
+    return ok;
+}
+
+static int run_upscaler(const char *exe, const char *in, const char *out, const char *model)
+{
+    char modeldir[1200];
+    snprintf(modeldir, sizeof modeldir, "%s", exe);
+    char *s = strrchr(modeldir, SEP[0]); if (s) *s = 0;
+    strncat(modeldir, SEP "models", sizeof modeldir - strlen(modeldir) - 1);
+    printf("Real-ESRGAN (%s) at work on the graphics card...\n", model);
+    fflush(stdout);
+#ifdef _WIN32
+    char q[6][1300];
+    snprintf(q[0], sizeof q[0], "\"%s\"", in); snprintf(q[1], sizeof q[1], "\"%s\"", out);
+    snprintf(q[2], sizeof q[2], "\"%s\"", modeldir); snprintf(q[3], sizeof q[3], "\"%s\"", exe);
+    intptr_t r = _spawnl(_P_WAIT, exe, q[3], "-i", q[0], "-o", q[1], "-n", model, "-s", "4", "-f", "png", "-m", q[2], NULL);
+    return r == 0;
+#else
+    pid_t pid = fork();
+    if (pid == 0) { execl(exe, exe, "-i", in, "-o", out, "-n", model, "-s", "4", "-f", "png", "-m", modeldir, (char *)NULL); _exit(127); }
+    int st = 0; waitpid(pid, &st, 0);
+    return WIFEXITED(st) && WEXITSTATUS(st) == 0;
+#endif
+}
+
+/* realesrgan-ncnn-vulkan(.exe) next to the program, or in a folder whose
+ * name starts with "realesrgan" */
+static int find_upscaler(const char *dir, char *out, size_t n)
+{
+#ifdef _WIN32
+    const char *name = "realesrgan-ncnn-vulkan.exe";
+#else
+    const char *name = "realesrgan-ncnn-vulkan";
+#endif
+    snprintf(out, n, "%s" SEP "%s", dir, name);
+    if (exists(out)) return 1;
+    DIR *d = opendir(dir); struct dirent *e;
+    if (!d) return 0;
+    while ((e = readdir(d))) {
+        if (strncmp(e->d_name, "realesrgan", 10) && strncmp(e->d_name, "Real-ESRGAN", 11)) continue;
+        snprintf(out, n, "%s" SEP "%s" SEP "%s", dir, e->d_name, name);
+        if (exists(out)) { closedir(d); return 1; }
+    }
+    closedir(d);
+    return 0;
+}
+
+static int cmp(const void *a, const void *b) { return strcmp(*(char *const *)a, *(char *const *)b); }
+
+int main(int argc, char **argv)
+{
+    char dir[1024], dump[1100], out[1100], model[64] = "realesrgan-x4plus-anime";
+    int force = 0, builtin = 0;
+    exe_dir(dir, sizeof dir, argv[0]);
+    snprintf(dump, sizeof dump, "%s" SEP "dump", dir);
+    snprintf(out, sizeof out, "%s" SEP "hd", dir);
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--force")) force = 1;
+        else if (!strcmp(argv[i], "--builtin")) builtin = 1;
+        else if (!strcmp(argv[i], "--model") && i + 1 < argc) snprintf(model, sizeof model, "%s", argv[++i]);
+        else if (!strcmp(argv[i], "--dump") && i + 1 < argc) snprintf(dump, sizeof dump, "%s", argv[++i]);
+        else if (!strcmp(argv[i], "--out") && i + 1 < argc) snprintf(out, sizeof out, "%s", argv[++i]);
+    }
+    printf("Pray for Death - HD sprites\n  sprites from: %s\n  HD sprites to: %s\n", dump, out);
+
+    /* the sprites to do */
+    DIR *d = opendir(dump);
+    if (!d) { printf("\nNo dump folder. In the game: F1 > Remaster > Collect sprites for HD: On, then play.\n"); goto end; }
+    char **names = NULL; int nn = 0, cap = 0; struct dirent *e;
+    while ((e = readdir(d))) {
+        size_t l = strlen(e->d_name);
+        if (l < 5 || strcmp(e->d_name + l - 4, ".idx")) continue;
+        if (nn == cap) { cap = cap ? cap * 2 : 256; names = realloc(names, cap * sizeof *names); }
+        names[nn] = malloc(l - 3); memcpy(names[nn], e->d_name, l - 4); names[nn][l - 4] = 0; nn++;
+    }
+    closedir(d);
+    if (names) qsort(names, nn, sizeof *names, cmp);
+    mkdir_(out);
+    sprite_t *todo = calloc(nn ? nn : 1, sizeof *todo); int nt = 0;
+    for (int i = 0; i < nn; i++) {
+        char p[1300]; snprintf(p, sizeof p, "%s" SEP "%s.png", out, names[i]);
+        if (!force && exists(p)) continue;
+        sprite_t sp = { 0 };
+        snprintf(p, sizeof p, "%s" SEP "%s.idx", dump, names[i]);
+        if (!read_idx(p, &sp)) continue;
+        int opaque = 0; for (int k = 0; k < sp.w * sp.h; k++) opaque += sp.alpha[k] != 0;
+        if (sp.w < 8 || sp.h < 8 || !opaque) { free(sp.idx); free(sp.alpha); continue; }
+        snprintf(sp.fp, sizeof sp.fp, "%s", names[i]);
+        todo[nt++] = sp;
+    }
+    printf("  %d sprites collected, %d to make\n", nn, nt);
+
+    char upscaler[1300] = "", tin[1200], tout[1200];
+    int ai = !builtin && nt && find_upscaler(dir, upscaler, sizeof upscaler);
+    if (ai) {
+        snprintf(tin, sizeof tin, "%s" SEP "hd-work-in", dir); snprintf(tout, sizeof tout, "%s" SEP "hd-work-out", dir);
+        mkdir_(tin); mkdir_(tout);
+        for (int i = 0; i < nt; i++) {
+            uint8_t *rgb = rgb_for_upscaler(&todo[i]);
+            char p[1300]; snprintf(p, sizeof p, "%s" SEP "%s.png", tin, todo[i].fp);
+            stbi_write_png(p, todo[i].w, todo[i].h, 3, rgb, todo[i].w * 3);
+            free(rgb);
+        }
+        if (!run_upscaler(upscaler, tin, tout, model)) { printf("Real-ESRGAN failed: using the built-in Scale4x\n"); ai = 0; }
+    } else if (nt) printf("  Real-ESRGAN not found next to this program: built-in Scale4x\n");
+
+    int made = 0;
+    for (int i = 0; i < nt; i++) {
+        sprite_t *sp = &todo[i];
+        int W = sp->w * S, H = sp->h * S;
+        int16_t *sx = scale4x(sp);                 /* shape (and colours without AI) */
+        uint8_t *idx = calloc((size_t)W * H, 1), *alpha = calloc((size_t)W * H, 1);
+        for (int k = 0; k < W * H; k++) if (sx[k] >= 0) { idx[k] = (uint8_t)sx[k]; alpha[k] = 255; }
+        if (ai) {
+            char p[1300]; snprintf(p, sizeof p, "%s" SEP "%s.png", tout, sp->fp);
+            int w, h, c;
+            uint8_t *big = stbi_load(p, &w, &h, &c, 3);
+            if (big && w == W && h == H) {
+                int cols[256], nc = 0, used[256] = { 0 };
+                for (int k = 0; k < sp->w * sp->h; k++) if (sp->alpha[k]) used[sp->idx[k]] = 1;
+                for (int k = 0; k < 256; k++) if (used[k]) cols[nc++] = k;
+                static int16_t cache[32768];
+                memset(cache, 0xff, sizeof cache);
+                for (int k = 0; k < W * H; k++) if (alpha[k]) idx[k] = nearest(sp, cols, nc, cache, big + k * 3);
+            }
+            if (big) stbi_image_free(big);
+            remove(p);
+            snprintf(p, sizeof p, "%s" SEP "%s.png", tin, sp->fp); remove(p);
+        }
+        char p[1300];
+        snprintf(p, sizeof p, "%s" SEP "%s.png", out, sp->fp);
+        int ok = write_la(p, idx, alpha, W, H);
+        snprintf(p, sizeof p, "%s" SEP "%s_ref.png", out, sp->fp);
+        ok &= write_la(p, sp->idx, sp->alpha, sp->w, sp->h);
+        made += ok;
+        free(sx); free(idx); free(alpha);
+        if ((i + 1) % 50 == 0 || i + 1 == nt) { printf("\r  %d / %d", i + 1, nt); fflush(stdout); }
+    }
+    if (ai) { rmdir(tin); rmdir(tout); }
+
+    /* index.txt: every HD sprite in the folder */
+    char p[1300]; snprintf(p, sizeof p, "%s" SEP "index.txt", out);
+    FILE *f = fopen(p, "w"); int total = 0;
+    d = opendir(out);
+    if (f && d) {
+        while ((e = readdir(d))) {
+            size_t l = strlen(e->d_name);
+            if (l < 5 || strcmp(e->d_name + l - 4, ".png") || (l > 8 && !strcmp(e->d_name + l - 8, "_ref.png"))) continue;
+            fprintf(f, "%.*s\n", (int)(l - 4), e->d_name); total++;
+        }
+    }
+    if (d) closedir(d);
+    if (f) fclose(f);
+    printf("\n\nDone: %d new HD sprites, %d in total. Start the game: F1 > Remaster > HD sprites.\n", made, total);
+end:
+#ifdef _WIN32
+    printf("\nPress Enter to close.\n"); getchar();
+#endif
+    return 0;
+}
