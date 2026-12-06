@@ -39,6 +39,7 @@ def load_symbols(path):
         if kind in ('func', 'hle'): funcs[addr] = (name, cmt, kind == 'hle')
         elif kind == 'cjump': CJUMPS[addr] = (int(parts[2]), int(parts[3].split()[0]))
         elif kind == 'idle': IDLE.add(addr)
+        elif kind == 'hook': HOOKS[addr] = name
         else: data[addr] = (name, cmt)
     return funcs, data
 CJUMPS = {}
@@ -71,6 +72,7 @@ def find_flag_returning(prog, names, dnames):
                     if t in prog.funcs and t not in result: result.add(t); changed = True
     FLAG_RETURNING = result
 IDLE = set()
+HOOKS = {}   # addr -> native observer called on entry (runtime/remaster.c)
 
 class FuncGen:
     def __init__(self, prog, entry, names, dnames):
@@ -554,6 +556,7 @@ class FuncGen:
             E('{ uint32_t %s = %s; PUSH32(%s); CALL_INDIRECT(%s); }' % (t, self.rd(i, op), ret, t)); return
         if mn == 'ret':
             n = ops[0].imm if ops else 0
+            if self.entry in HOOKS: E('hook_%s_exit();' % HOOKS[self.entry])
             E('RET(%d);' % n); return
         if mn == 'iretd': E('ESP += 12; return; /* iretd */'); return
         if mn == 'retf':
@@ -689,6 +692,8 @@ def main():
         for e in funcs:
             nm = ('g_' + names[e][0]) if e in names else 'fn_%05x' % e
             h.write('void %s(void);\n' % nm)
+        for e, hn in sorted(HOOKS.items()):
+            h.write('void hook_%s(void);\nvoid hook_%s_exit(void);\n' % (hn, hn))
     # split into a fixed number of chunks so the build system knows the file names
     NFILES = 16
     chunk = (len(funcs) + NFILES - 1) // NFILES; stats = collections.Counter(); nfile = 0
@@ -706,6 +711,7 @@ def main():
                 cmt = names.get(e, (None, ''))[1]
                 if cmt: f.write('/* %s */\n' % cmt)
                 f.write('void %s(void) /* 0x%05x */\n{\n    FN_ENTER(0x%05x);\n' % (nm, e, e))
+                if e in HOOKS: f.write('    hook_%s();   /* native observer, see symbols/pray.sym */\n' % HOOKS[e])
                 f.write('\n'.join(body) + '\n}\n\n')
                 for line in body:
                     if 'rt_unimpl' in line: stats[line.split('"')[1].split()[0]] += 1

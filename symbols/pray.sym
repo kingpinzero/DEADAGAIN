@@ -87,7 +87,7 @@ func 64795 _dos_setvect
 func 629e2 exit
 func 62a89 __exit_5
 # --- low level helpers ---------------------------------------------------------
-func 529ca wait_vretrace            wait for the end and the start of vertical retrace
+func 529ca present_frame            (dst, src, bytes, field): wait for vertical retrace, copy back buffer to VGA
 func 52a2f clear_screen_buffer      fill a 320x200 buffer with a colour
 func 34920 arena_alloc              carve a block out of the big game heap (malloc'ed in main)
 func 47790 wait_ticks               busy-wait n game ticks
@@ -144,3 +144,8 @@ func 52cd0 draw_textured_quad       perspective texture mapper (unrolled span lo
 func 59201 draw_textured_quad2      second mapper (span loop at 0x5a1e2)
 func 62fb0 cda_open
 func 63710 cda_close
+
+# --- remaster observers (called on entry, the original code still runs) -------
+#   hook <addr> <name>               emits hook_<name>() at function entry
+hook 26c10 blit_sprite
+hook 529ca present_frame

@@ -1,5 +1,6 @@
 /* platform.c - SDL2 window, keyboard (translated to XT scancodes), audio, timing. */
 #include "runtime.h"
+#include "remaster.h"
 #include <SDL.h>
 #include <stdlib.h>
 
@@ -8,6 +9,11 @@ static SDL_Renderer *ren;
 static SDL_Texture *tex;
 static int tex_w, tex_h, headless;
 static SDL_AudioDeviceID audio_dev;
+/* remaster presentation state (see the video section) */
+extern int remaster_on, remaster_style, show_drawlist;
+#define NSTYLES 3
+static void update_title(void);
+void plat_screenshot_hd(const char *path, int boxes);
 static uint64_t t0;
 
 /* ------------------------------------------------------------ keyboard */
@@ -85,7 +91,9 @@ void plat_pump(void)
     uint64_t now = plat_ticks_us();
     while (script_i < script_n && script[script_i].t <= now) {
         uint8_t c = script[script_i++].code;
-        if (c == 0xff) { char p[64]; snprintf(p, sizeof p, "shot_%03d.bmp", script_i); video_screenshot(p); fprintf(stderr, "screenshot %s at %llums\n", p, (unsigned long long)(now / 1000)); }
+        if (c == 0xfd) { char p[64]; snprintf(p, sizeof p, "hd_%03d.bmp", script_i); video_present(); plat_screenshot_hd(p, 1); }
+        else if (c == 0xfc) { char p[64]; snprintf(p, sizeof p, "hd_%03d.bmp", script_i); video_present(); plat_screenshot_hd(p, 0); }
+        else if (c == 0xff) { char p[64]; snprintf(p, sizeof p, "shot_%03d.bmp", script_i); video_screenshot(p); fprintf(stderr, "screenshot %s at %llums\n", p, (unsigned long long)(now / 1000)); }
         else if (c == 0xfe) { plat_quit(); exit(0); }
         else kbd_push(c);
     }
@@ -97,6 +105,10 @@ void plat_pump(void)
             if (ev.type == SDL_KEYDOWN && ev.key.keysym.scancode == SDL_SCANCODE_RETURN && (ev.key.keysym.mod & KMOD_ALT)) {
                 fullscreen = !fullscreen; SDL_SetWindowFullscreen(win, fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); continue;
             }
+            if (ev.type == SDL_KEYDOWN && ev.key.keysym.scancode == SDL_SCANCODE_F2) { remaster_on = !remaster_on; update_title(); continue; }
+            if (ev.type == SDL_KEYDOWN && ev.key.keysym.scancode == SDL_SCANCODE_F3) { remaster_on = 1; remaster_style = (remaster_style + 1) % NSTYLES; update_title(); continue; }
+            if (ev.type == SDL_KEYDOWN && ev.key.keysym.scancode == SDL_SCANCODE_F4) { show_drawlist = !show_drawlist; continue; }
+            if (ev.key.keysym.scancode == SDL_SCANCODE_F2 || ev.key.keysym.scancode == SDL_SCANCODE_F3 || ev.key.keysym.scancode == SDL_SCANCODE_F4) continue;
             if (ev.type == SDL_KEYDOWN && ev.key.keysym.scancode == SDL_SCANCODE_F12 && (ev.key.keysym.mod & KMOD_CTRL)) {
                 video_screenshot("screenshot.bmp"); continue;
             }
@@ -108,27 +120,121 @@ void plat_pump(void)
     }
 }
 
-/* --------------------------------------------------------------- video */
+/* --------------------------------------------------------------- video
+ * F2 switches between the classic picture (exact 320x200 pixels) and the
+ * remastered one; F3 cycles the remastered styles; F4 shows the draw list
+ * captured from the game's sprite calls (debug view of what is on screen). */
+int remaster_on = 1, remaster_style, show_drawlist;
+static const char *style_names[] = { "smooth (2xBR)", "smooth + scanlines", "sharp + CRT" };
+static SDL_Texture *tex_hd, *tex_scan;
+static int hd_w, hd_h;
+void scale_2xbr(const uint32_t *src, int w, int h, uint32_t *dst);
+
+static void update_title(void)
+{
+    char t[128];
+    if (remaster_on) snprintf(t, sizeof t, "Pray for Death  -  remastered: %s   [F2 classic, F3 style]", style_names[remaster_style]);
+    else snprintf(t, sizeof t, "Pray for Death  -  classic   [F2 remastered]");
+    if (win) SDL_SetWindowTitle(win, t);
+}
+
+static SDL_Texture *make_scanlines(void)
+{
+    /* 1 x 960 texture: every other line darkened, multiplied over the picture */
+    SDL_Texture *t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, 1, 960);
+    static uint32_t px[960];
+    for (int i = 0; i < 960; i++) px[i] = (i % 4 < 2) ? 0xffffffff : 0xff9a9a9a;
+    SDL_UpdateTexture(t, NULL, px, 4);
+    SDL_SetTextureBlendMode(t, SDL_BLENDMODE_MOD);
+    return t;
+}
+
+static void draw_list_overlay(int w, int h)
+{
+    float sx = 640.0f / w, sy = 480.0f / h;
+    for (int i = 0; i < frame_count; i++) {
+        const draw_item_t *d = &frame_list[i];
+        int x0 = d->flip ? d->x - d->w + 1 : d->x;
+        SDL_Rect r = { (int)(x0 * sx), (int)(d->y * sy), (int)(d->w * sx), (int)(d->h * sy) };
+        if (d->mode == 1) SDL_SetRenderDrawColor(ren, 255, 60, 60, 255);          /* fighters */
+        else if (d->y < 40 && d->h < 40) SDL_SetRenderDrawColor(ren, 255, 220, 0, 255); /* HUD */
+        else SDL_SetRenderDrawColor(ren, 60, 255, 120, 255);
+        SDL_RenderDrawRect(ren, &r);
+    }
+}
+
+static uint8_t last_px[640 * 480], last_pal[768]; static int last_w, last_h;
+
+/* debugging/testing: write the remastered picture (2xBR, with the draw-list
+ * boxes when F4 is on) as a .bmp, also in headless runs */
+void plat_screenshot_hd(const char *path, int boxes)
+{
+    if (!last_w) return;
+    int w = last_w, h = last_h, W = w * 2, Hh = h * 2;
+    static uint32_t rgb[640 * 480], big[1280 * 960];
+    for (int i = 0; i < w * h; i++) { uint8_t c = last_px[i]; rgb[i] = (uint32_t)last_pal[c * 3] << 16 | last_pal[c * 3 + 1] << 8 | last_pal[c * 3 + 2]; }
+    scale_2xbr(rgb, w, h, big);
+    if (boxes) for (int i = 0; i < frame_count; i++) {
+        const draw_item_t *d = &frame_list[i];
+        int x0 = (d->flip ? d->x - d->w + 1 : d->x) * 2, y0 = d->y * 2, x1 = x0 + d->w * 2 - 1, y1 = y0 + d->h * 2 - 1;
+        uint32_t col = d->mode == 1 ? 0xff3c3c : (d->y < 40 && d->h < 40) ? 0xffdc00 : 0x3cff78;
+        for (int x = x0; x <= x1; x++) for (int yy = 0; yy < 2; yy++) { int y = yy ? y1 : y0;
+            if (x >= 0 && x < W && y >= 0 && y < Hh) big[y * W + x] = col; }
+        for (int y = y0; y <= y1; y++) for (int xx = 0; xx < 2; xx++) { int x = xx ? x1 : x0;
+            if (x >= 0 && x < W && y >= 0 && y < Hh) big[y * W + x] = col; }
+    }
+    FILE *f = fopen(path, "wb"); if (!f) return;
+    uint32_t sz = 54 + W * Hh * 3; uint8_t hd[54] = { 'B', 'M' };
+    memcpy(hd + 2, &sz, 4); hd[10] = 54; hd[14] = 40; memcpy(hd + 18, &W, 4); memcpy(hd + 22, &Hh, 4); hd[26] = 1; hd[28] = 24;
+    fwrite(hd, 1, 54, f);
+    for (int y = Hh - 1; y >= 0; y--) for (int x = 0; x < W; x++) { uint32_t c = big[y * W + x]; uint8_t b[3] = { (uint8_t)c, (uint8_t)(c >> 8), (uint8_t)(c >> 16) }; fwrite(b, 1, 3, f); }
+    fclose(f);
+}
+
 void plat_present(const uint8_t *px, int w, int h, const uint8_t *pal)
 {
+    /* the presenter runs at 70 Hz; skip the scaler when the picture didn't change */
+    int changed = w != last_w || h != last_h || memcmp(last_px, px, (size_t)w * h) || memcmp(last_pal, pal, 768);
+    memcpy(last_px, px, (size_t)w * h); memcpy(last_pal, pal, 768); last_w = w; last_h = h;
     if (headless) return;
-    if (!tex || w != tex_w || h != tex_h) {
-        if (tex) SDL_DestroyTexture(tex);
-        tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
-        tex_w = w; tex_h = h;
-        SDL_RenderSetLogicalSize(ren, 640, 480);
-    }
-    void *p; int tp;
-    if (SDL_LockTexture(tex, NULL, &p, &tp)) return;
+    static int last_mode = -1;
+    int mode_now = remaster_on * 16 + remaster_style;
+    if (!changed && mode_now == last_mode && !show_drawlist) return;
+    last_mode = mode_now;
     uint32_t lut[256];
     for (int i = 0; i < 256; i++) lut[i] = 0xff000000u | pal[i * 3] << 16 | pal[i * 3 + 1] << 8 | pal[i * 3 + 2];
-    for (int y = 0; y < h; y++) {
-        uint32_t *row = (uint32_t *)((uint8_t *)p + y * tp);
-        for (int x = 0; x < w; x++) row[x] = lut[px[y * w + x]];
-    }
-    SDL_UnlockTexture(tex);
+    static uint32_t rgb[640 * 480], big[1280 * 960];
+    for (int i = 0; i < w * h; i++) rgb[i] = lut[px[i]];
+    SDL_RenderSetLogicalSize(ren, 640, 480);
     SDL_RenderClear(ren);
-    SDL_RenderCopy(ren, tex, NULL, NULL);
+    int smooth = remaster_on && remaster_style < 2;
+    if (smooth) {
+        /* 2xBR on the CPU, then linear filtering to the window size */
+        if (!tex_hd || hd_w != w * 2 || hd_h != h * 2) {
+            if (tex_hd) SDL_DestroyTexture(tex_hd);
+            tex_hd = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w * 2, h * 2);
+            SDL_SetTextureScaleMode(tex_hd, SDL_ScaleModeLinear);
+            hd_w = w * 2; hd_h = h * 2;
+        }
+        scale_2xbr(rgb, w, h, big);
+        SDL_UpdateTexture(tex_hd, NULL, big, w * 2 * 4);
+        SDL_RenderCopy(ren, tex_hd, NULL, NULL);
+    } else {
+        if (!tex || w != tex_w || h != tex_h) {
+            if (tex) SDL_DestroyTexture(tex);
+            tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
+            SDL_SetTextureScaleMode(tex, SDL_ScaleModeNearest);
+            tex_w = w; tex_h = h;
+        }
+        SDL_UpdateTexture(tex, NULL, rgb, w * 4);
+        SDL_RenderCopy(ren, tex, NULL, NULL);
+    }
+    if (remaster_on && remaster_style >= 1) {
+        if (!tex_scan) tex_scan = make_scanlines();
+        SDL_Rect all = { 0, 0, 640, 480 };
+        SDL_RenderCopy(ren, tex_scan, NULL, &all);
+    }
+    if (show_drawlist) draw_list_overlay(w, h);
     SDL_RenderPresent(ren);
 }
 
@@ -167,6 +273,8 @@ void plat_init(int hl)
     if (!ren) ren = SDL_CreateRenderer(win, -1, 0);
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
     plat_audio_init();
+    if (getenv("PFD_CLASSIC")) remaster_on = 0;
+    update_title();
 }
 
 void plat_quit(void) { if (audio_dev) SDL_CloseAudio(); SDL_Quit(); }

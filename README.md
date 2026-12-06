@@ -56,14 +56,18 @@ DOSBox bundles); otherwise set `PFD_CUE=/path/to/image.cue`.
 
 | Key | |
 |---|---|
+| F2 | classic ↔ remastered picture (any time, also mid-fight) |
+| F3 | next remastered style: smooth (2xBR), smooth + scanlines, sharp + CRT |
+| F4 | show the draw list (what the game drew this frame: fighters, HUD, foreground) |
 | Alt+Enter | toggle fullscreen |
 | Ctrl+F12 | screenshot (`screenshot.bmp`) |
 
 Default fight keys (player 1): `T`/`G`/`F`/`H` move, `Q` `W` `A` `S` attacks.
 Player 2: arrows, `I` `O` `K` `L`. They can be changed from the game's options menu.
 
-Environment variables: `PFD_NOSOUND=1` disables sound effects, `PFD_TRACE=1` logs
-DOS/DPMI calls, `PFD_HEADLESS=1` runs without a window.
+Environment variables: `PFD_NOSOUND=1` disables sound effects, `PFD_CLASSIC=1`
+starts with the classic picture, `PFD_TRACE=1` logs DOS/DPMI calls,
+`PFD_HEADLESS=1` runs without a window, `PFD_DUMP_SPRITES=<folder>` captures sprites.
 
 ## How it works
 
@@ -92,6 +96,30 @@ runtime/  ── CPU model, DOS / DOS/4GW / DPMI, VGA, PIT, keyboard, MSCDEX, IS
   `_chain_intr` (a `retf` trick), `int386x` (returns into an `int n; ret` stub), and
   the HMI SOS sound library (the game loads x86 driver code from `HMIDRV.386` at
   run time).
+
+### Remaster layer (work in progress)
+
+The goal is a graphical remaster in the spirit of *OMF 2097 Remastered*: HD
+artwork, widescreen arenas, cosmetic effects, with a one-key switch back to the
+original picture. Because Pray for Death is not freeware, HD assets are never
+stored in this repository: they will be generated locally from the user's own
+files by a pipeline tool.
+
+What exists so far:
+
+* **Draw list.** `hook` entries in `symbols/pray.sym` make the recompiler call a
+  native observer when a game function starts and returns, while the original
+  code still runs. All sprites go through `blit_sprite(x, y, flip, sprite, dest,
+  mode, param)`; `runtime/remaster.c` records every call of a frame, with a
+  fingerprint of the sprite data, and swaps the list when `present_frame` copies
+  the back buffer to VGA. Arenas are pre-rendered panoramas copied row by row,
+  not drawn through the blitter.
+* **Sprite capture.** `PFD_DUMP_SPRITES=<folder>` saves every distinct sprite as
+  an RGBA `.tga` named by fingerprint, as the game draws it (the destination is
+  compared before and after the call, so the sprite format doesn't need to be
+  decoded). This is the input of the future HD pipeline.
+* **Presentation.** Classic (exact pixels) or remastered (2xBR edge-directed
+  scaling, optional scanlines / CRT).
 
 ### Making the code more readable
 

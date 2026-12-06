@@ -13,6 +13,10 @@ static int crtc_idx, seq_idx, gc_idx, attr_flip;
 static int headless_mode;
 
 int video_init(int headless) { headless_mode = headless; return 0; }
+void video_palette_rgb(uint8_t *pal)
+{
+    for (int i = 0; i < 256; i++) for (int c = 0; c < 3; c++) pal[i * 3 + c] = (uint8_t)(dac[i][c] << 2 | dac[i][c] >> 4);
+}
 
 /* -------------------------------------------------------------- banking */
 void video_bank_switch(int window, int bank)
