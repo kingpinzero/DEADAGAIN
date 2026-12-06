@@ -52,7 +52,12 @@ void g_sosDIGIStartSample(void)
     uint32_t s = RD32(ESP + 8);
     int v = -1;
     lock();
-    for (int i = 0; i < VOICES; i++) if (!voice[i].active) { v = i; break; }
+    /* the game sometimes starts the same sample two or three times at once
+     * (announcer): one voice is enough, several just add up to clipping */
+    uint32_t data = RD32(s + SS_DATA);
+    for (int i = 0; i < VOICES; i++)
+        if (voice[i].active && voice[i].data == data && (voice[i].pos_fp >> 16) < 2048) { v = i; break; }
+    if (v < 0) for (int i = 0; i < VOICES; i++) if (!voice[i].active) { v = i; break; }
     if (v < 0) v = (int)(serial++ % VOICES);      /* steal a voice */
     voice_t *p = &voice[v];
     uint32_t rate = RD32(s + SS_RATE); if (!rate) rate = 11025;
@@ -75,7 +80,9 @@ void g_sosDIGIStartSample(void)
         if (w) {
             uint32_t n = p->length, sr = rate, br = rate, hdr[11] = { 0x46464952, 36 + n, 0x45564157, 0x20746d66, 16,
                 0x00010001, sr, br, 0x00080001, 0x61746164, n };
-            fwrite(hdr, 4, 11, w); fwrite(MEM + p->data, 1, n, w); fclose(w);
+            fwrite(hdr, 4, 11, w);
+            for (uint32_t i = 0; i < n; i++) fputc(MEM[(p->data + i) & MEM_MASK] ^ 0x80, w);   /* WAV 8-bit is unsigned */
+            fclose(w);
         }
     }
     TRACE("sfx start voice %d data %08x len %u rate %u loop %d vol %08x\n", v, p->data, p->length, rate, p->loop, vol);
@@ -103,7 +110,8 @@ void sfx_mix(int16_t *out, int frames)
                 if (p->loop) { p->pos_fp = 0; idx = 0; }
                 else { p->active = 0; break; }
             }
-            int s = bps == 1 ? ((int)MEM[(p->data + idx) & MEM_MASK] - 128) << 8
+            /* the game's 8-bit samples are signed (silence is 00/FF, not 80) */
+            int s = bps == 1 ? (int)(int8_t)MEM[(p->data + idx) & MEM_MASK] << 8
                              : (int16_t)RD16(p->data + idx * 2);
             s = s * sfx_volume / 256;
             int l = out[f * 2] + s * p->vol_l / 0x7fff, r = out[f * 2 + 1] + s * p->vol_r / 0x7fff;

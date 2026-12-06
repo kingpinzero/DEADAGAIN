@@ -95,17 +95,18 @@ static int move_codes(int p, int m, uint32_t *codes)
  * really has (the manual and the move lists online have some wrong ones) */
 static const char *const fighter_names[12] = { "Cthulhu", "Sir Maelstrom", "Painbringer", "Murgan", "Pantera", "Anubis",
                                                "Jan Fun", "Uriel", "Wolfrich", "Xenobius", "Pain", "Death" };
-static const struct { int fighter; const char *inputs, *name; } manual[] = {
-    { 0, "B D F SP", "Slime Spit" }, { 0, "F D B SK", "Strangler Tentacles" },
-    { 1, "B D F D B HP", "Mega Adze" }, { 1, "F D B SK", "Ancient Magic" },
-    { 2, "B D F SP", "Laser Smash" }, { 2, "B D F HP", "Thunder Ball" }, { 2, "F D B SP", "Thunder Slash" },
-    { 3, "B F B F HK", "Demon Roll" }, { 3, "B D B HK", "Life Mastering" }, { 3, "D F HK", "Astaroth's Rage" },
-    { 4, "B D F HP", "Lethal Blades" }, { 4, "B D F SP", "Knife of Doom" }, { 4, "F D B SP", "Psycho Maniac" },
-    { 5, "B D F SP", "Will o' the Wisp" }, { 5, "B D F HK", "Jackal Kick" }, { 5, "B D F HP", "Sphinx Enigma" },
+/* chain = 1: the killer chain's opening (id 0x9090), else a special */
+static const struct { int fighter; const char *inputs, *name; int chain; } manual[] = {
+    { 0, "B D F SP", "Slime Spit" }, { 0, "F D B SK", "Strangler Tentacles", 1 },
+    { 1, "B D F D B HP", "Mega Adze" }, { 1, "F D B SK", "Ancient Magic", 1 },
+    { 2, "B D F SP", "Laser Smash" }, { 2, "B D F HP", "Thunder Ball" }, { 2, "F D B SP", "Thunder Slash", 1 },
+    { 3, "B F B F HK", "Demon Roll" }, { 3, "B D B HK", "Life Mastering" }, { 3, "D F HK", "Astaroth's Rage", 1 },
+    { 4, "B D F HP", "Lethal Blades" }, { 4, "B D F SP", "Knife of Doom" }, { 4, "F D B SP", "Psycho Maniac", 1 },
+    { 5, "B D F SP", "Will o' the Wisp" }, { 5, "B D F HK", "Jackal Kick" }, { 5, "B D F HP", "Sphinx Enigma", 1 },
     { 6, "B D F SP", "Dragon Flame" }, { 6, "B D F HK HK", "Power of Chi" }, { 6, "B F HP", "Dragon's Tail" },
-    { 7, "B D F HP", "Blade's Attack" }, { 7, "F D F HK", "Wings of Death" }, { 7, "B D B SK", "Apocalypse" },
-    { 8, "F B F SP", "Hammer Stroke" }, { 8, "D B F SK", "Thunder of Thor" },
-    { 9, "D B F HP", "Spectral Globe" }, { 9, "D B F SP", "Holographic Blow" }, { 9, "F D B SP", "Icy Hurricane" },
+    { 7, "B D F HP", "Blade's Attack" }, { 7, "F D F HK", "Wings of Death" }, { 7, "B D B SK", "Apocalypse", 1 },
+    { 8, "F B F SP", "Hammer Stroke" }, { 8, "D B F SK", "Thunder of Thor", 1 },
+    { 9, "D B F HP", "Spectral Globe" }, { 9, "D B F SP", "Holographic Blow" }, { 9, "F D B SP", "Icy Hurricane", 1 },
 };
 
 static const char *code_text(uint32_t c)
@@ -114,10 +115,43 @@ static const char *code_text(uint32_t c)
            c == 0x1010 ? "SP" : c == 0x1020 ? "HP" : c == 0x1040 ? "SK" : c == 0x1080 ? "HK" : "?";
 }
 
+static int entry_text(int p, int i, char *in, size_t n)
+{
+    uint32_t e = A(move_tab[p]) + 32 * i, k = RD32(e);
+    size_t len = 0; in[0] = 0;
+    if (k == 0 || k > 6) return 0;
+    for (uint32_t j = 0; j < k; j++) len += (size_t)snprintf(in + len, n - len, "%s%s", j ? " " : "", code_text(RD32(e + 8 + 4 * j)));
+    return 1;
+}
+
+/* which fighter player p is: the one whose manual moves the table holds (the
+ * game's own index variable isn't reliable in every mode); -1 if unknown */
+/* does player p's table hold this manual move, in the right role? */
+static int has_manual(int p, size_t m)
+{
+    char in[48];
+    for (int i = 0; i < 25; i++) {
+        uint32_t id = RD32(A(move_tab[p]) + 32 * i + 4);
+        if ((manual[m].chain ? id == 0x9090 : is_special(id)) && entry_text(p, i, in, sizeof in) && !strcmp(in, manual[m].inputs)) return 1;
+    }
+    return 0;
+}
+
+/* which fighter player p is: the one whose manual moves the table holds (the
+ * game's own index variable isn't reliable in every mode); -1 if unknown */
 static int fighter_of(int p)
 {
-    int f = (int16_t)RD16(A(p ? 0xa7ee6 : 0xa7ee8));
-    return f >= 0 && f < 12 ? f : -1;
+    int best = -1, bn = 1;
+    for (int f = 0; f < 12; f++) {
+        int n = 0;
+        for (size_t m = 0; m < sizeof manual / sizeof *manual; m++) if (manual[m].fighter == f) n += has_manual(p, m);
+        if (n > bn) { bn = n; best = f; }
+    }
+    if (best < 0) {   /* Pain and Death have no names in the manual */
+        int f = (int16_t)RD16(A(p ? 0xa7ee6 : 0xa7ee8));
+        if (f == 10 || f == 11) best = f;
+    }
+    return best;
 }
 
 /* "Will o' the Wisp   B D F SP" for the menu (directions as when facing right) */
@@ -129,8 +163,9 @@ int pad_move_text(int p, int m, char *out, size_t n)
     char in[48]; size_t len = 0;
     for (int i = 0; i < k; i++) len += (size_t)snprintf(in + len, sizeof in - len, "%s%s", i ? " " : "", code_text(c[i]));
     const char *name = NULL; int f = fighter_of(p);
+    int ent = move_entry(p, m); uint32_t id = ent >= 0 ? RD32(A(move_tab[p]) + 32 * ent + 4) : 0;
     for (size_t i = 0; i < sizeof manual / sizeof *manual; i++)
-        if (manual[i].fighter == f && !strcmp(manual[i].inputs, in)) name = manual[i].name;
+        if (manual[i].fighter == f && !strcmp(manual[i].inputs, in) && (manual[i].chain ? id == 0x9090 : is_special(id))) name = manual[i].name;
     if (name) snprintf(out, n, "%s   %s", name, in); else snprintf(out, n, "%s", in);
     return 1;
 }
