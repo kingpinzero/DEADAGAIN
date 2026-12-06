@@ -40,7 +40,23 @@
 
 #define S 4
 
-typedef struct { char fp[16]; int w, h; uint8_t *idx, *alpha, pal[768]; } sprite_t;
+/* everything said goes to the console and to pfd-hd-log.txt next to the program */
+#include <stdarg.h>
+static FILE *logfp;
+static char log_path[1200];
+static void say(const char *fmt, ...)
+{
+    va_list a; va_start(a, fmt); vprintf(fmt, a); va_end(a);
+    if (logfp) { va_start(a, fmt); vfprintf(logfp, fmt, a); va_end(a); fflush(logfp); }
+}
+static void logonly(const char *fmt, ...)
+{
+    if (!logfp) return;
+    va_list a; va_start(a, fmt); vfprintf(logfp, fmt, a); va_end(a); fflush(logfp);
+}
+static int bias = 2500;            /* preference for the Scale4x index (colour distance units) */
+
+typedef struct { char fp[16]; int w, h, debug; uint8_t *idx, *alpha, pal[768]; } sprite_t;
 
 static int exists(const char *p) { struct stat st; return stat(p, &st) == 0; }
 
@@ -148,18 +164,35 @@ static int run_upscaler(const char *exe, const char *in, const char *out, const 
     snprintf(modeldir, sizeof modeldir, "%s", exe);
     char *s = strrchr(modeldir, SEP[0]); if (s) *s = 0;
     strncat(modeldir, SEP "models", sizeof modeldir - strlen(modeldir) - 1);
-    printf("Real-ESRGAN (%s) at work on the graphics card...\n", model);
+    say("Real-ESRGAN (%s) at work on the graphics card...\n", model);
     fflush(stdout);
+    logonly("command: %s -i %s -o %s -n %s -s 4 -t %s -f png -m %s\n--- Real-ESRGAN output ---\n", exe, in, out, model, tile, modeldir);
+    if (logfp) fflush(logfp);
 #ifdef _WIN32
-    char q[6][1300];
-    snprintf(q[0], sizeof q[0], "\"%s\"", in); snprintf(q[1], sizeof q[1], "\"%s\"", out);
-    snprintf(q[2], sizeof q[2], "\"%s\"", modeldir); snprintf(q[3], sizeof q[3], "\"%s\"", exe);
-    intptr_t r = _spawnl(_P_WAIT, exe, q[3], "-i", q[0], "-o", q[1], "-n", model, "-s", "4", "-t", tile, "-f", "png", "-m", q[2], NULL);
-    return r == 0;
+    char cmd[6000];
+    snprintf(cmd, sizeof cmd, "\"%s\" -i \"%s\" -o \"%s\" -n %s -s 4 -t %s -f png -m \"%s\"", exe, in, out, model, tile, modeldir);
+    SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE };
+    HANDLE lh = CreateFileA(log_path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    STARTUPINFOA si; PROCESS_INFORMATION pi;
+    memset(&si, 0, sizeof si); si.cb = sizeof si;
+    if (lh != INVALID_HANDLE_VALUE) { si.dwFlags = STARTF_USESTDHANDLES; si.hStdOutput = lh; si.hStdError = lh; si.hStdInput = GetStdHandle(STD_INPUT_HANDLE); }
+    if (logfp) { fclose(logfp); logfp = NULL; }
+    BOOL okp = CreateProcessA(NULL, cmd, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi);
+    DWORD code = 1;
+    if (okp) { WaitForSingleObject(pi.hProcess, INFINITE); GetExitCodeProcess(pi.hProcess, &code); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
+    if (lh != INVALID_HANDLE_VALUE) CloseHandle(lh);
+    logfp = fopen(log_path, "a");
+    logonly("--- end of Real-ESRGAN output (exit code %lu%s) ---\n", (unsigned long)code, okp ? "" : ", could not start");
+    return okp && code == 0;
 #else
+    if (logfp) fflush(logfp);
     pid_t pid = fork();
-    if (pid == 0) { execl(exe, exe, "-i", in, "-o", out, "-n", model, "-s", "4", "-t", tile, "-f", "png", "-m", modeldir, (char *)NULL); _exit(127); }
+    if (pid == 0) {
+        if (logfp) { dup2(fileno(logfp), 1); dup2(fileno(logfp), 2); }
+        execl(exe, exe, "-i", in, "-o", out, "-n", model, "-s", "4", "-t", tile, "-f", "png", "-m", modeldir, (char *)NULL); _exit(127);
+    }
     int st = 0; waitpid(pid, &st, 0);
+    logonly("--- end of Real-ESRGAN output (status %d) ---\n", st);
     return WIFEXITED(st) && WEXITSTATUS(st) == 0;
 #endif
 }
@@ -186,6 +219,16 @@ static int find_upscaler(const char *dir, char *out, size_t n)
     return 0;
 }
 
+/* a sprite in its dump colours, for hd-debug */
+static void save_rgb(const char *dir, const char *fp, const char *what, const uint8_t *idx, const uint8_t *alpha, const uint8_t *pal, int w, int h)
+{
+    uint8_t *o = malloc((size_t)w * h * 4);
+    for (int i = 0; i < w * h; i++) { memcpy(o + i * 4, pal + idx[i] * 3, 3); o[i * 4 + 3] = alpha[i] ? 255 : 0; }
+    char p[1400]; snprintf(p, sizeof p, "%s" SEP "%s_%s.png", dir, fp, what);
+    stbi_write_png(p, w, h, 4, o, w * 4);
+    free(o);
+}
+
 static int cmp(const void *a, const void *b) { return strcmp(*(char *const *)a, *(char *const *)b); }
 
 int main(int argc, char **argv)
@@ -198,16 +241,20 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--force")) force = 1;
         else if (!strcmp(argv[i], "--builtin")) builtin = 1;
+        else if (!strcmp(argv[i], "--bias") && i + 1 < argc) bias = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--tile") && i + 1 < argc) snprintf(tile, sizeof tile, "%s", argv[++i]);
         else if (!strcmp(argv[i], "--model") && i + 1 < argc) snprintf(model, sizeof model, "%s", argv[++i]);
         else if (!strcmp(argv[i], "--dump") && i + 1 < argc) snprintf(dump, sizeof dump, "%s", argv[++i]);
         else if (!strcmp(argv[i], "--out") && i + 1 < argc) snprintf(out, sizeof out, "%s", argv[++i]);
     }
-    printf("Pray for Death - HD sprites\n  sprites from: %s\n  HD sprites to: %s\n", dump, out);
+    snprintf(log_path, sizeof log_path, "%s" SEP "pfd-hd-log.txt", dir);
+    logfp = fopen(log_path, "w");
+    say("Pray for Death - HD sprites\n  sprites from: %s\n  HD sprites to: %s\n", dump, out);
+    logonly("options: force %d builtin %d model %s tile %s bias %d\n", force, builtin, model, tile, bias);
 
     /* the sprites to do */
     DIR *d = opendir(dump);
-    if (!d) { printf("\nNo dump folder. In the game: F1 > Remaster > Collect sprites for HD: On, then play.\n"); goto end; }
+    if (!d) { say("\nNo dump folder. In the game: F1 > Remaster > Collect sprites for HD: On, then play.\n"); goto end; }
     char **names = NULL; int nn = 0, cap = 0; struct dirent *e;
     while ((e = readdir(d))) {
         size_t l = strlen(e->d_name);
@@ -223,7 +270,7 @@ int main(int argc, char **argv)
         char vp[1300]; snprintf(vp, sizeof vp, "%s" SEP "pfd-hd-version.txt", out);
         FILE *vf = fopen(vp, "r"); int ver = 0;
         if (vf) { if (fscanf(vf, "%d", &ver) != 1) ver = 0; fclose(vf); }
-        if (ver != 3) { if (!force) printf("  HD sprites from an older version: making them all again\n"); force = 1; }
+        if (ver != 3) { if (!force) say("  HD sprites from an older version: making them all again\n"); force = 1; }
         vf = fopen(vp, "w"); if (vf) { fprintf(vf, "3\n"); fclose(vf); }
     }
     sprite_t *todo = calloc(nn ? nn : 1, sizeof *todo); int nt = 0;
@@ -238,7 +285,17 @@ int main(int argc, char **argv)
         snprintf(sp.fp, sizeof sp.fp, "%s", names[i]);
         todo[nt++] = sp;
     }
-    printf("  %d sprites collected, %d to make\n", nn, nt);
+    say("  %d sprites collected, %d to make\n", nn, nt);
+    /* the 6 largest go to hd-debug as well (input, Real-ESRGAN, result, Scale4x) */
+    char dbg[1200]; snprintf(dbg, sizeof dbg, "%s" SEP "hd-debug", dir);
+    if (nt) {
+        mkdir_(dbg);
+        for (int m = 0; m < 6 && m < nt; m++) {
+            int bi = -1;
+            for (int i = 0; i < nt; i++) if (!todo[i].debug && (bi < 0 || todo[i].w * todo[i].h > todo[bi].w * todo[bi].h)) bi = i;
+            if (bi >= 0) todo[bi].debug = 1;
+        }
+    }
 
     char upscaler[1300] = "", tin[1200], tout[1200];
     int ai = !builtin && nt && find_upscaler(dir, upscaler, sizeof upscaler);
@@ -247,12 +304,13 @@ int main(int argc, char **argv)
         mkdir_(tin); mkdir_(tout);
         for (int i = 0; i < nt; i++) {
             uint8_t *rgb = rgb_for_upscaler(&todo[i]);
+            if (todo[i].debug) { char q[1400]; snprintf(q, sizeof q, "%s" SEP "%s_1_input.png", dbg, todo[i].fp); stbi_write_png(q, todo[i].w, todo[i].h, 3, rgb, todo[i].w * 3); }
             char p[1300]; snprintf(p, sizeof p, "%s" SEP "%s.png", tin, todo[i].fp);
             stbi_write_png(p, todo[i].w, todo[i].h, 3, rgb, todo[i].w * 3);
             free(rgb);
         }
-        if (!run_upscaler(upscaler, tin, tout, model)) { printf("Real-ESRGAN failed: using the built-in Scale4x\n"); ai = 0; }
-    } else if (nt) printf("  Real-ESRGAN not found next to this program: built-in Scale4x\n");
+        if (!run_upscaler(upscaler, tin, tout, model)) { say("Real-ESRGAN failed: using the built-in Scale4x\n"); ai = 0; }
+    } else if (nt) say("  Real-ESRGAN not found next to this program: built-in Scale4x\n");
 
     int made = 0, bad = 0;
     for (int i = 0; i < nt; i++) {
@@ -279,9 +337,11 @@ int main(int argc, char **argv)
                     }
                     n += 3;
                 }
+                logonly("%s %dx%d: difference %ld%s\n", sp->fp, sp->w, sp->h, n ? diff / n : 0, n && diff / n > 28 ? " -> spoiled, Scale4x" : "");
+                if (sp->debug) { char q[1400]; snprintf(q, sizeof q, "%s" SEP "%s_2_realesrgan.png", dbg, sp->fp); stbi_write_png(q, W, H, 3, big, W * 3); }
                 if (n && diff / n > 28) { bad++; stbi_image_free(big); big = NULL; }
-            } else if (big) { bad++; stbi_image_free(big); big = NULL; }
-            else bad++;
+            } else if (big) { logonly("%s: Real-ESRGAN picture %dx%d, expected %dx%d -> Scale4x\n", sp->fp, w, h, W, H); bad++; stbi_image_free(big); big = NULL; }
+            else { logonly("%s: no Real-ESRGAN picture -> Scale4x\n", sp->fp); bad++; }
             if (big && w == W && h == H) {
                 /* each HD pixel takes the closest colour among the indices of
                  * the original pixels around it: the palette can hold the same
@@ -298,6 +358,7 @@ int main(int argc, char **argv)
                         int c = sp->idx[Y * sp->w + X];
                         const uint8_t *q = sp->pal + c * 3;
                         int dr = q[0] - px[0], dg = q[1] - px[1], db = q[2] - px[2], e = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+                        if (c != idx[k]) e += bias;   /* keep Scale4x's colour unless the AI one is clearly another */
                         if (e < be || (e == be && c == idx[k])) { be = e; best = c; }
                     }
                     idx[k] = (uint8_t)best;
@@ -306,6 +367,13 @@ int main(int argc, char **argv)
             if (big) stbi_image_free(big);
             remove(p);
             snprintf(p, sizeof p, "%s" SEP "%s.png", tin, sp->fp); remove(p);
+        }
+        if (sp->debug) {
+            save_rgb(dbg, sp->fp, "3_result", idx, alpha, sp->pal, W, H);
+            uint8_t *s4 = calloc((size_t)W * H, 1);
+            for (int k = 0; k < W * H; k++) if (sx[k] >= 0) s4[k] = (uint8_t)sx[k];
+            save_rgb(dbg, sp->fp, "4_scale4x", s4, alpha, sp->pal, W, H);
+            free(s4);
         }
         char p[1300];
         snprintf(p, sizeof p, "%s" SEP "%s.png", out, sp->fp);
@@ -317,7 +385,7 @@ int main(int argc, char **argv)
         if ((i + 1) % 50 == 0 || i + 1 == nt) { printf("\r  %d / %d", i + 1, nt); fflush(stdout); }
     }
     if (ai) { rmdir(tin); rmdir(tout); }
-    if (ai && bad) printf("\n  %d sprites came out wrong from Real-ESRGAN (GPU reset?): made with Scale4x.\n"
+    if (ai && bad) say("\n  %d sprites came out wrong from Real-ESRGAN (GPU reset?): made with Scale4x.\n"
                           "  Run again with --force --tile 64 to redo everything with smaller tiles.", bad);
 
     /* index.txt: every HD sprite in the folder */
@@ -333,10 +401,11 @@ int main(int argc, char **argv)
     }
     if (d) closedir(d);
     if (f) fclose(f);
-    printf("\n\nDone: %d new HD sprites, %d in total. Start the game: F1 > Remaster > HD sprites.\n", made, total);
+    say("\n\nDone: %d new HD sprites, %d in total. Start the game: F1 > Remaster > HD sprites.\n", made, total);
+    say("Log: %s%s\n", log_path, nt ? " (and a few examples in hd-debug)" : "");
 end:
 #ifdef _WIN32
-    printf("\nPress Enter to close.\n"); getchar();
+    say("\nPress Enter to close.\n"); getchar();
 #endif
     return 0;
 }
