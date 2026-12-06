@@ -192,3 +192,12 @@ This project is not affiliated with Lightshock Software, Virgin Interactive or
 their successors. Pray for Death is © its respective owners. You need your own
 legitimate copy of the game. The tools and runtime in this repository are
 released under the MIT license (see `LICENSE`).
+
+## Game texts in another language
+
+`runtime/lang.c` rebuilds the game's `.INS` text files (taunts, fighter cards,
+endings, hints) in memory from `lang/it.txt` placed next to `PRAY.EXE` or the
+executable, when F1 > System > Game texts is set to Italiano. The format is
+plain UTF-8 text, one `[FILE.INS n]` block per text; accented letters are mapped
+to the code page 437 glyphs of the game's font. The translation itself is not
+part of this repository, since it is derived from the game's own text.

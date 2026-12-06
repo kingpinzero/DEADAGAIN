@@ -17,6 +17,7 @@ typedef struct {
     int classic;      /* F2: the original picture, exactly as in 1996 */
     int pad1, pad2;   /* player played by the first / second pad: 0 none, 1, 2 */
     int move_l1, move_r1, move_l2, move_r2;   /* one-button moves (pad.c) */
+    int lang;         /* game texts: 0 English (the original), 1 Italiano (lang/it.txt, lang.c) */
 } settings_t;
 
 extern settings_t cfg;

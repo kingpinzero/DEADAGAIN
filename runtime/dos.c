@@ -249,6 +249,14 @@ void dos_int21(void)
             TRACE("open \"%s\" -> not on CD\n", path); dos_err(2); return;
         }
         map_path(path, host, sizeof host);
+        {   /* the game's texts in another language (lang.c) */
+            int lang_ins(const char *, const char *, const uint8_t **, uint32_t *);
+            const uint8_t *vd; uint32_t vs;
+            if ((AL & 3) == 0 && lang_ins(path, host, &vd, &vs))
+                for (int i = 5; i < 64; i++) if (!H[i].f && !H[i].iso && !H[i].vdata) {
+                    H[i].vdata = vd; H[i].vsize = vs; H[i].pos = 0;
+                    TRACE("open \"%s\" -> translated\n", path); EAX = i; clc(); return; }
+        }
         const char *mode = (AL & 3) == 0 ? "rb" : "rb+";
         FILE *f = fopen(host, mode);
         if (!f && (AL & 3)) f = fopen(host, "rb");

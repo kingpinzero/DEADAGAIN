@@ -45,14 +45,16 @@ static const char *const c_aspect[] = { "4:3", "4:3 integer", "Stretch" };
 static const char *const c_wide[] = { "Off (4:3)", "16:9", "Fit the window" };
 static const char *const c_filter[] = { "Sharp", "Smooth", "Scanlines", "CRT" };
 static const char *const c_picture[] = { "Remastered", "Classic (1996)" };
+static const char *const c_lang[] = { "English (original)", "Italiano" };
+int lang_available(void);
 
 static void act_defaults(void)
 {
-    int fs = cfg.fullscreen;
+    int fs = cfg.fullscreen, lang = cfg.lang;
     settings_t d = { .aspect = 0, .filter = 1, .scanline = 50, .curvature = 30, .mask = 1, .glow = 1, .vignette = 1, .vsync = 1,
                      .widescreen = 0, .xbr = 1, .hd = 1, .music = 100, .sound = 100,
                      .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 11, .move_r2 = 12 };
-    cfg = d; cfg.fullscreen = fs;
+    cfg = d; cfg.fullscreen = fs; cfg.lang = lang;
     snprintf(msg, sizeof msg, "Defaults restored");
 }
 static int quit_armed;
@@ -110,6 +112,8 @@ static const item_t items_audio[] = {
     { IT_PERC, "Sound effects", &cfg.sound },
 };
 static const item_t items_system[] = {
+    { IT_HDR, "Language" },
+    { IT_CHOICE, "Game texts (taunts, cards, endings)", &cfg.lang, CHOICES(c_lang) },
     { IT_HDR, "General" },
     { IT_ACTION, "Restore defaults", .action = act_defaults },
     { IT_ACTION, "Restart the game", .action = act_restart },
@@ -396,6 +400,12 @@ int menu_render(uint32_t *out, int W, int H)
     }
     if (!msg[0] && tab == TAB_REMASTER && remaster_dump_dir()) {
         snprintf(coll, sizeof coll, "Collecting sprites: %d new this session, in %s", sprites_dumped, remaster_dump_dir());
+        help = coll;
+    }
+    if (!msg[0] && tab == TAB_SYSTEM && cfg.lang == 1) {
+        int n = lang_available();
+        if (n) snprintf(coll, sizeof coll, "Italiano: %d texts from lang/it.txt (shown the next time the game loads them)", n);
+        else snprintf(coll, sizeof coll, "Italiano: lang/it.txt not found next to PRAY.EXE: texts stay in English");
         help = coll;
     }
     font_t fh = font(&f_body, (int)(2.3 * u));

@@ -27,6 +27,7 @@ static const struct { const char *key; int *val; int lo, hi; } keys[] = {
     { "sound", &cfg.sound, 0, 100 }, { "classic", &cfg.classic, 0, 1 },
     { "pad1", &cfg.pad1, 0, 2 }, { "pad2", &cfg.pad2, 0, 2 },
     { "pad_l1", &cfg.move_l1, 0, 12 }, { "pad_r1", &cfg.move_r1, 0, 12 }, { "pad_l2", &cfg.move_l2, 0, 12 }, { "pad_r2", &cfg.move_r2, 0, 12 },
+    { "game_texts", &cfg.lang, 0, 1 },
 };
 
 static void ini_path(char *out, size_t n)
