@@ -131,21 +131,6 @@ static uint8_t *rgb_for_upscaler(const sprite_t *sp)
     return rgb;
 }
 
-/* nearest of the sprite's own colours, with a cache on 5-bit RGB */
-static uint8_t nearest(const sprite_t *sp, const int *cols, int ncols, int16_t *cache, const uint8_t *px)
-{
-    int key = (px[0] >> 3) << 10 | (px[1] >> 3) << 5 | (px[2] >> 3);
-    if (cache[key] >= 0) return (uint8_t)cache[key];
-    int best = cols[0], be = 1 << 30;
-    for (int k = 0; k < ncols; k++) {
-        const uint8_t *p = sp->pal + cols[k] * 3;
-        int dr = p[0] - px[0], dg = p[1] - px[1], db = p[2] - px[2], e = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
-        if (e < be) { be = e; best = cols[k]; }
-    }
-    cache[key] = (int16_t)best;
-    return (uint8_t)best;
-}
-
 static int write_la(const char *path, const uint8_t *idx, const uint8_t *alpha, int w, int h)
 {
     uint8_t *la = malloc((size_t)w * h * 2);
@@ -230,6 +215,14 @@ int main(int argc, char **argv)
     closedir(d);
     if (names) qsort(names, nn, sizeof *names, cmp);
     mkdir_(out);
+    /* sprites made by an older version of this program are made again */
+    {
+        char vp[1300]; snprintf(vp, sizeof vp, "%s" SEP "pfd-hd-version.txt", out);
+        FILE *vf = fopen(vp, "r"); int ver = 0;
+        if (vf) { if (fscanf(vf, "%d", &ver) != 1) ver = 0; fclose(vf); }
+        if (ver != 2) { if (!force) printf("  HD sprites from an older version: making them all again\n"); force = 1; }
+        vf = fopen(vp, "w"); if (vf) { fprintf(vf, "2\n"); fclose(vf); }
+    }
     sprite_t *todo = calloc(nn ? nn : 1, sizeof *todo); int nt = 0;
     for (int i = 0; i < nn; i++) {
         char p[1300]; snprintf(p, sizeof p, "%s" SEP "%s.png", out, names[i]);
@@ -270,12 +263,25 @@ int main(int argc, char **argv)
             int w, h, c;
             uint8_t *big = stbi_load(p, &w, &h, &c, 3);
             if (big && w == W && h == H) {
-                int cols[256], nc = 0, used[256] = { 0 };
-                for (int k = 0; k < sp->w * sp->h; k++) if (sp->alpha[k]) used[sp->idx[k]] = 1;
-                for (int k = 0; k < 256; k++) if (used[k]) cols[nc++] = k;
-                static int16_t cache[32768];
-                memset(cache, 0xff, sizeof cache);
-                for (int k = 0; k < W * H; k++) if (alpha[k]) idx[k] = nearest(sp, cols, nc, cache, big + k * 3);
+                /* each HD pixel takes the closest colour among the indices of
+                 * the original pixels around it: the palette can hold the same
+                 * colour at several indices (the game changes them while
+                 * playing), and only the sprite's own, nearby ones are safe */
+                for (int k = 0; k < W * H; k++) {
+                    if (!alpha[k]) continue;
+                    int hx = k % W, hy = k / W, x = hx / S, y = hy / S;
+                    const uint8_t *px = big + k * 3;
+                    int best = idx[k], be = 1 << 30;
+                    for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+                        int X = x + dx, Y = y + dy;
+                        if (X < 0 || Y < 0 || X >= sp->w || Y >= sp->h || !sp->alpha[Y * sp->w + X]) continue;
+                        int c = sp->idx[Y * sp->w + X];
+                        const uint8_t *q = sp->pal + c * 3;
+                        int dr = q[0] - px[0], dg = q[1] - px[1], db = q[2] - px[2], e = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+                        if (e < be || (e == be && c == idx[k])) { be = e; best = c; }
+                    }
+                    idx[k] = (uint8_t)best;
+                }
             }
             if (big) stbi_image_free(big);
             remove(p);

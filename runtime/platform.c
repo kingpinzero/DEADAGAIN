@@ -225,6 +225,22 @@ void plat_screenshot_hd(const char *path, int boxes)
     for (int i = 0; i < w * h; i++) { uint8_t c = last_px[i]; rgb[i] = (uint32_t)last_pal[c * 3] << 16 | last_pal[c * 3 + 1] << 8 | last_pal[c * 3 + 2]; }
     scale_2xbr(rgb, w, h, big);
     int ext = (w - 320) / 2;    /* sprite positions are relative to the 4:3 picture */
+    if (getenv("PFD_HDSHOT")) {   /* tests: the HD layer over the frame, 4x */
+        uint32_t *layer; int a0, a1;
+        if (hd_build(last_px, w, h, last_pal, &layer, &a0, &a1)) {
+            int S = HD_SCALE, LW = w * S, LH = h * S;
+            FILE *f = fopen(getenv("PFD_HDSHOT"), "wb");
+            if (f) {
+                fprintf(f, "P6 %d %d 255\n", LW, LH);
+                for (int y = 0; y < LH; y++) for (int x = 0; x < LW; x++) {
+                    uint8_t c = last_px[(y / S) * w + x / S]; const uint8_t *l = (const uint8_t *)&layer[y * LW + x];
+                    uint8_t o[3]; for (int k = 0; k < 3; k++) o[k] = (uint8_t)((last_pal[c * 3 + k] * (255 - l[3]) + l[k] * 255) / 255);
+                    fwrite(o, 1, 3, f);
+                }
+                fclose(f);
+            }
+        }
+    }
     if (boxes) for (int i = 0; i < frame_count; i++) {
         const draw_item_t *d = &frame_list[i];
         int x0 = (ext + (d->flip ? d->x - d->w + 1 : d->x)) * 2, y0 = d->y * 2, x1 = x0 + d->w * 2 - 1, y1 = y0 + d->h * 2 - 1;
