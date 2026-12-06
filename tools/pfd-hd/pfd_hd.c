@@ -11,6 +11,7 @@
  * Already made sprites are skipped (--force redoes them). Other options:
  *   --builtin        don't use Real-ESRGAN even if it is there
  *   --model NAME     Real-ESRGAN model (default realesrgan-x4plus-anime)
+ *   --tile N         Real-ESRGAN tile size (default 128; smaller if the GPU resets)
  *   --dump DIR, --out DIR
  * The HD sprites come from your copy of the game: keep them for yourself. */
 #include <stdio.h>
@@ -140,6 +141,7 @@ static int write_la(const char *path, const uint8_t *idx, const uint8_t *alpha, 
     return ok;
 }
 
+static char tile[16] = "128";   /* small tiles: big pictures in one go make the driver reset the GPU (vkQueueSubmit -4) */
 static int run_upscaler(const char *exe, const char *in, const char *out, const char *model)
 {
     char modeldir[1200];
@@ -152,11 +154,11 @@ static int run_upscaler(const char *exe, const char *in, const char *out, const 
     char q[6][1300];
     snprintf(q[0], sizeof q[0], "\"%s\"", in); snprintf(q[1], sizeof q[1], "\"%s\"", out);
     snprintf(q[2], sizeof q[2], "\"%s\"", modeldir); snprintf(q[3], sizeof q[3], "\"%s\"", exe);
-    intptr_t r = _spawnl(_P_WAIT, exe, q[3], "-i", q[0], "-o", q[1], "-n", model, "-s", "4", "-f", "png", "-m", q[2], NULL);
+    intptr_t r = _spawnl(_P_WAIT, exe, q[3], "-i", q[0], "-o", q[1], "-n", model, "-s", "4", "-t", tile, "-f", "png", "-m", q[2], NULL);
     return r == 0;
 #else
     pid_t pid = fork();
-    if (pid == 0) { execl(exe, exe, "-i", in, "-o", out, "-n", model, "-s", "4", "-f", "png", "-m", modeldir, (char *)NULL); _exit(127); }
+    if (pid == 0) { execl(exe, exe, "-i", in, "-o", out, "-n", model, "-s", "4", "-t", tile, "-f", "png", "-m", modeldir, (char *)NULL); _exit(127); }
     int st = 0; waitpid(pid, &st, 0);
     return WIFEXITED(st) && WEXITSTATUS(st) == 0;
 #endif
@@ -196,6 +198,7 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--force")) force = 1;
         else if (!strcmp(argv[i], "--builtin")) builtin = 1;
+        else if (!strcmp(argv[i], "--tile") && i + 1 < argc) snprintf(tile, sizeof tile, "%s", argv[++i]);
         else if (!strcmp(argv[i], "--model") && i + 1 < argc) snprintf(model, sizeof model, "%s", argv[++i]);
         else if (!strcmp(argv[i], "--dump") && i + 1 < argc) snprintf(dump, sizeof dump, "%s", argv[++i]);
         else if (!strcmp(argv[i], "--out") && i + 1 < argc) snprintf(out, sizeof out, "%s", argv[++i]);
@@ -220,8 +223,8 @@ int main(int argc, char **argv)
         char vp[1300]; snprintf(vp, sizeof vp, "%s" SEP "pfd-hd-version.txt", out);
         FILE *vf = fopen(vp, "r"); int ver = 0;
         if (vf) { if (fscanf(vf, "%d", &ver) != 1) ver = 0; fclose(vf); }
-        if (ver != 2) { if (!force) printf("  HD sprites from an older version: making them all again\n"); force = 1; }
-        vf = fopen(vp, "w"); if (vf) { fprintf(vf, "2\n"); fclose(vf); }
+        if (ver != 3) { if (!force) printf("  HD sprites from an older version: making them all again\n"); force = 1; }
+        vf = fopen(vp, "w"); if (vf) { fprintf(vf, "3\n"); fclose(vf); }
     }
     sprite_t *todo = calloc(nn ? nn : 1, sizeof *todo); int nt = 0;
     for (int i = 0; i < nn; i++) {
@@ -251,7 +254,7 @@ int main(int argc, char **argv)
         if (!run_upscaler(upscaler, tin, tout, model)) { printf("Real-ESRGAN failed: using the built-in Scale4x\n"); ai = 0; }
     } else if (nt) printf("  Real-ESRGAN not found next to this program: built-in Scale4x\n");
 
-    int made = 0;
+    int made = 0, bad = 0;
     for (int i = 0; i < nt; i++) {
         sprite_t *sp = &todo[i];
         int W = sp->w * S, H = sp->h * S;
@@ -262,6 +265,23 @@ int main(int argc, char **argv)
             char p[1300]; snprintf(p, sizeof p, "%s" SEP "%s.png", tout, sp->fp);
             int w, h, c;
             uint8_t *big = stbi_load(p, &w, &h, &c, 3);
+            /* a picture spoiled by a GPU reset (black, or far from the
+             * original once reduced) is ignored: Scale4x for this sprite */
+            if (big && w == W && h == H) {
+                long diff = 0, n = 0;
+                for (int y = 0; y < sp->h; y++) for (int x = 0; x < sp->w; x++) {
+                    if (!sp->alpha[y * sp->w + x]) continue;
+                    const uint8_t *o = sp->pal + sp->idx[y * sp->w + x] * 3;
+                    for (int c = 0; c < 3; c++) {
+                        int s = 0;
+                        for (int j = 0; j < S; j++) for (int i2 = 0; i2 < S; i2++) s += big[((y * S + j) * W + x * S + i2) * 3 + c];
+                        diff += labs((long)(s / (S * S)) - o[c]);
+                    }
+                    n += 3;
+                }
+                if (n && diff / n > 28) { bad++; stbi_image_free(big); big = NULL; }
+            } else if (big) { bad++; stbi_image_free(big); big = NULL; }
+            else bad++;
             if (big && w == W && h == H) {
                 /* each HD pixel takes the closest colour among the indices of
                  * the original pixels around it: the palette can hold the same
@@ -297,6 +317,8 @@ int main(int argc, char **argv)
         if ((i + 1) % 50 == 0 || i + 1 == nt) { printf("\r  %d / %d", i + 1, nt); fflush(stdout); }
     }
     if (ai) { rmdir(tin); rmdir(tout); }
+    if (ai && bad) printf("\n  %d sprites came out wrong from Real-ESRGAN (GPU reset?): made with Scale4x.\n"
+                          "  Run again with --force --tile 64 to redo everything with smaller tiles.", bad);
 
     /* index.txt: every HD sprite in the folder */
     char p[1300]; snprintf(p, sizeof p, "%s" SEP "index.txt", out);
