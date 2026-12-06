@@ -300,13 +300,28 @@ void ws_compose(uint32_t backbuf)
     static uint64_t bg_time; uint64_t now = plat_ticks_us();
     if (frame_has_bg) bg_time = now;
     frame_has_bg = 0;
-    if (W <= 320 || now - bg_time > 200000 || frame_bg_base != arena.base || cam < 0 || cam >= arena.n || arena.mode < 0) {
+    /* some arenas are not redrawn every frame (the game only repairs what the
+     * sprites covered): the arena is on screen as long as the picture still
+     * shows the last view drawn */
+    int showing = now - bg_time <= 200000;
+    if (!showing && arena.n && cam >= 0 && cam < arena.n && W > 320) {
+        const uint8_t *v = arena.views + (size_t)cam * 64000;
+        int same = 0, total = 0;
+        for (int y = 2; y < 200; y += 4)
+            for (int x = 2; x < 320; x += 4) {
+                uint8_t a = v[y * 320 + x];
+                if (a == 0x0a) continue;
+                total++; same += MEM[(backbuf + (uint32_t)(y * 320 + x)) & MEM_MASK] == a;
+            }
+        showing = total > 200 && same * 2 > total;
+    }
+    if (W <= 320 || !showing || frame_bg_base != arena.base || cam < 0 || cam >= arena.n || arena.mode < 0) {
         /* while an arena is on screen, say why the frame stays 4:3 (once a second) */
         static uint64_t said;
-        if (arena.n && now - bg_time < 2000000 && now - said > 1000000) {
+        if (arena.n && now - bg_time < 30000000 && now - said > 1000000) {
             said = now;
-            fprintf(stderr, "widescreen: 4:3 frame: width %d, arena drawn %dms ago, base %x/%x, camera %d/%d, mode %d\n",
-                    W, (int)((now - bg_time) / 1000), frame_bg_base, arena.base, cam, arena.n, arena.mode);
+            fprintf(stderr, "widescreen: 4:3 frame: width %d, showing %d, arena drawn %dms ago, base %x/%x, camera %d/%d, mode %d\n",
+                    W, showing, (int)((now - bg_time) / 1000), frame_bg_base, arena.base, cam, arena.n, arena.mode);
         }
         ws_canvas_w = 320;
         return;
