@@ -400,6 +400,11 @@ int main(int argc, char **argv)
 {
     rt_argc = argc; rt_argv = argv;
     const char *dir = find_game_dir(argc, argv);
+#ifdef _WIN32
+    /* a windowed program has no console: messages go to a log next to the game */
+    { char log[1200]; snprintf(log, sizeof log, "%s/pfd-log.txt", dir); freopen(log, "w", stderr); setvbuf(stderr, NULL, _IONBF, 0); }
+#endif
+    fprintf(stderr, "Pray for Death port, built %s %s\n", __DATE__, __TIME__);
     rt_trace = getenv("PFD_TRACE") ? atoi(getenv("PFD_TRACE")) : 0;
 #ifdef PFD_FNTRACE
     fn_log = getenv("PFD_CALLLOG") != NULL;

@@ -301,6 +301,13 @@ void ws_compose(uint32_t backbuf)
     if (frame_has_bg) bg_time = now;
     frame_has_bg = 0;
     if (W <= 320 || now - bg_time > 200000 || frame_bg_base != arena.base || cam < 0 || cam >= arena.n || arena.mode < 0) {
+        /* while an arena is on screen, say why the frame stays 4:3 (once a second) */
+        static uint64_t said;
+        if (arena.n && now - bg_time < 2000000 && now - said > 1000000) {
+            said = now;
+            fprintf(stderr, "widescreen: 4:3 frame: width %d, arena drawn %dms ago, base %x/%x, camera %d/%d, mode %d\n",
+                    W, (int)((now - bg_time) / 1000), frame_bg_base, arena.base, cam, arena.n, arena.mode);
+        }
         ws_canvas_w = 320;
         return;
     }

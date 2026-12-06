@@ -197,6 +197,8 @@ static void update_ws_width(void)
     }
     if (getenv("PFD_WIDE")) w = atoi(getenv("PFD_WIDE"));
     ws_width = w < 320 ? 320 : w > WS_MAXW ? WS_MAXW : w;
+    static int said = -1;
+    if (ws_width != said) { said = ws_width; fprintf(stderr, "widescreen: canvas width %d (setting %d)\n", ws_width, s->widescreen); }
 }
 
 /* debugging/testing: write the 2xBR picture (with the draw-list boxes) as a .bmp */
