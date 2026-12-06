@@ -29,8 +29,12 @@ uint32_t sprite_fingerprint(uint32_t spr, int w, int h)
 
 static void capture_begin(const draw_item_t *d);
 
+int remaster_quiet;
+int remaster_draw_index(void) { return nbuilding; }   /* items drawn so far this frame */
+
 void hook_blit_sprite(void)
 {
+    if (remaster_quiet) return;
     uint32_t a = ESP + 4;
     draw_item_t d;
     d.x = (int16_t)RD16(a); d.y = (int16_t)RD16(a + 4);
@@ -50,6 +54,7 @@ void hook_present_frame(void)
     /* the frame just composed in the back buffer is about to reach the screen */
     draw_item_t *t = frame_list; frame_list = building; building = t;
     frame_count = nbuilding; nbuilding = 0;
+    ws_compose(RD32(ESP + 8));
 }
 
 /* ------------------------------------------------------------- sprite dump
@@ -71,7 +76,7 @@ static void capture_begin(const draw_item_t *d)
 
 void hook_blit_sprite_exit(void)
 {
-    if (!cap.active) return;
+    if (remaster_quiet || !cap.active) return;
     cap.active = 0;
     const draw_item_t *d = &cap.d;
     seen[d->id & 0xffff] = d->id;

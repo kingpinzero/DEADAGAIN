@@ -33,7 +33,7 @@ static inline uint32_t blend50(uint32_t a, uint32_t b)
 
 void scale_2xbr(const uint32_t *src, int w, int h, uint32_t *dst)
 {
-    static yuv_t yuv[640 * 480];
+    static yuv_t yuv[1024 * 480];
     static uint32_t cache_c[1024]; static yuv_t cache_y[1024]; static int cache_ok;
     if (!cache_ok) { for (int i = 0; i < 1024; i++) cache_c[i] = 0xffffffffu; cache_ok = 1; }
     for (int i = 0; i < w * h; i++) {          /* palette games: few colours, cache the conversion */

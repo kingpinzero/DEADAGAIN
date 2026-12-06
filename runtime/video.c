@@ -1,5 +1,6 @@
 /* video.c - VGA / VESA emulation: mode 13h, banked SVGA 8-bit modes, DAC palette, retrace. */
 #include "runtime.h"
+#include "remaster.h"
 #include <stdlib.h>
 
 #define VRAM_SIZE (2u << 20)
@@ -53,6 +54,12 @@ void video_present(void)
         memcpy(vram + (uint32_t)cur_bank * 0x10000, MEM + LIN_VGA, 0x10000);
         for (int y = 0; y < height; y++) memcpy(frame + y * width, vram + display_start + (uint32_t)y * pitch, width);
     } else if (mode == 0x13) {
+        if (ws_canvas_w > 320) {          /* widescreen fight frame composed at the flip */
+            static uint8_t wide[WS_MAXW * 200];
+            memcpy(wide, ws_canvas, (size_t)ws_canvas_w * 200);
+            plat_present(wide, ws_canvas_w, 200, pal);
+            return;
+        }
         memcpy(frame, MEM + LIN_VGA, 320 * 200);
     } else return;
     plat_present(frame, width, height, pal);

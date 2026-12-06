@@ -31,10 +31,22 @@ add_custom_command(
   COMMENT "Recompiling PRAY.EXE to C"
   VERBATIM)
 
-file(GLOB RUNTIME_SOURCES ${CMAKE_SOURCE_DIR}/runtime/*.c)
+# Fonts of the settings menu (SIL Open Font License, see res/fonts)
+add_custom_command(
+  OUTPUT ${GEN_DIR}/fonts.c
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/bin2c.py ${GEN_DIR}/fonts.c
+          font_title=${CMAKE_SOURCE_DIR}/res/fonts/Anton-Regular.ttf
+          font_body=${CMAKE_SOURCE_DIR}/res/fonts/BarlowSemiCondensed-SemiBold.ttf
+  DEPENDS ${CMAKE_SOURCE_DIR}/tools/bin2c.py ${CMAKE_SOURCE_DIR}/res/fonts/Anton-Regular.ttf
+          ${CMAKE_SOURCE_DIR}/res/fonts/BarlowSemiCondensed-SemiBold.ttf
+  COMMENT "Embedding fonts"
+  VERBATIM)
+list(APPEND GEN_SOURCES ${GEN_DIR}/fonts.c)
+
+file(GLOB RUNTIME_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/runtime/*.c)
 
 add_executable(PrayForDeath WIN32 ${RUNTIME_SOURCES} ${GEN_SOURCES})
-target_include_directories(PrayForDeath PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${GEN_DIR})
+target_include_directories(PrayForDeath PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/third_party ${GEN_DIR})
 target_link_libraries(PrayForDeath PRIVATE SDL2::SDL2main SDL2::SDL2)
 if(NOT WIN32)
   target_link_libraries(PrayForDeath PRIVATE m)

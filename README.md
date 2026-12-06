@@ -56,8 +56,9 @@ DOSBox bundles); otherwise set `PFD_CUE=/path/to/image.cue`.
 
 | Key | |
 |---|---|
+| F1 | settings menu (the game pauses): display, filters, widescreen, volumes, language |
 | F2 | classic ↔ remastered picture (any time, also mid-fight) |
-| F3 | next remastered style: smooth (2xBR), smooth + scanlines, sharp + CRT |
+| F3 | next filter: sharp, smooth, scanlines, CRT |
 | F4 | show the draw list (what the game drew this frame: fighters, HUD, foreground) |
 | Alt+Enter | toggle fullscreen |
 | Ctrl+F12 | screenshot (`screenshot.bmp`) |
@@ -65,7 +66,10 @@ DOSBox bundles); otherwise set `PFD_CUE=/path/to/image.cue`.
 Default fight keys (player 1): `T`/`G`/`F`/`H` move, `Q` `W` `A` `S` attacks.
 Player 2: arrows, `I` `O` `K` `L`. They can be changed from the game's options menu.
 
-Environment variables: `PFD_NOSOUND=1` disables sound effects, `PFD_CLASSIC=1`
+Settings are saved in `pfd.ini` next to the executable.
+
+Environment variables: `PFD_NOSOUND=1` disables sound effects, `PFD_NOGL=1` uses the
+plain SDL renderer instead of OpenGL 3.3 (no filters), `PFD_CLASSIC=1`
 starts with the classic picture, `PFD_TRACE=1` logs DOS/DPMI calls,
 `PFD_HEADLESS=1` runs without a window, `PFD_DUMP_SPRITES=<folder>` captures sprites.
 
@@ -118,8 +122,26 @@ What exists so far:
   an RGBA `.tga` named by fingerprint, as the game draws it (the destination is
   compared before and after the call, so the sprite format doesn't need to be
   decoded). This is the input of the future HD pipeline.
-* **Presentation.** Classic (exact pixels) or remastered (2xBR edge-directed
-  scaling, optional scanlines / CRT).
+* **Presentation** (`runtime/gl.c`). OpenGL 3.3, one fragment shader: sharp,
+  smooth (sharp-bilinear), scanlines, or CRT with curvature, phosphor mask,
+  glow and vignette, over the original pixels or their 2xBR-smoothed version
+  (`runtime/scale_xbr.c`). Aspect 4:3, 4:3 in integer multiples, or stretched.
+  The shader is a port of the one of *SSF2T DOS Edition Remastered*.
+* **Settings menu** (`runtime/menu.c`, F1). Same look as the SSF2T remaster's
+  menu, drawn at the window's resolution with stb_truetype and two OFL fonts
+  (Anton, Barlow Semi Condensed, in `res/fonts`, embedded at build time).
+* **Widescreen** (`runtime/widescreen.c`, experimental). An arena is ~90
+  pre-rendered 320x200 views, one per camera position, drawn by
+  `arena_draw_background`. On the first draw all views are decoded and the
+  horizontal offset between neighbouring views is measured in 8-line bands
+  (the views shift more at the bottom: parallax). At each flip the sides of a
+  16:9 (or window-shaped) canvas are rebuilt in the game's own layers: the
+  backdrop sprites drawn unclipped, the arena from the nearest view that reaches
+  that far and agrees with its neighbours, then fighters/effects/HUD that cross
+  the edges, redrawn unclipped with the game's blitter. Where no view ever
+  rendered anything (the ends of the camera path, the renderer's void) the
+  picture is mirrored. Most arenas look right; some show artefacts at the far
+  edges.
 
 ### Making the code more readable
 
