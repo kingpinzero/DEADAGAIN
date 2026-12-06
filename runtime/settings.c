@@ -6,7 +6,7 @@
 settings_t cfg = {
     .fullscreen = 0, .aspect = 0, .filter = 1, .scanline = 50, .curvature = 30,
     .mask = 1, .glow = 1, .vignette = 1, .vsync = 1,
-    .widescreen = 0, .xbr = 1, .hd = 1, .music = 100, .sound = 100, .classic = 0,
+    .widescreen = 0, .xbr = 1, .hd = 1, .music = 100, .sound = 100, .classic = 0, .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 10, .move_r2 = 11,
 };
 
 const settings_t *settings_effective(void)
@@ -25,6 +25,8 @@ static const struct { const char *key; int *val; int lo, hi; } keys[] = {
     { "glow", &cfg.glow, 0, 1 }, { "vignette", &cfg.vignette, 0, 1 }, { "vsync", &cfg.vsync, 0, 1 },
     { "widescreen", &cfg.widescreen, 0, 2 }, { "xbr", &cfg.xbr, 0, 1 }, { "hd_sprites", &cfg.hd, 0, 1 }, { "collect_sprites", &cfg.collect, 0, 1 }, { "music", &cfg.music, 0, 100 },
     { "sound", &cfg.sound, 0, 100 }, { "classic", &cfg.classic, 0, 1 },
+    { "pad1", &cfg.pad1, 0, 2 }, { "pad2", &cfg.pad2, 0, 2 },
+    { "move_l1", &cfg.move_l1, 0, 11 }, { "move_r1", &cfg.move_r1, 0, 11 }, { "move_l2", &cfg.move_l2, 0, 11 }, { "move_r2", &cfg.move_r2, 0, 11 },
 };
 
 static void ini_path(char *out, size_t n)
@@ -58,6 +60,7 @@ void settings_save(void)
     for (size_t i = 0; i < sizeof keys / sizeof *keys; i++) {
         if (!strcmp(keys[i].key, "music")) fprintf(f, "[audio]\n");
         if (!strcmp(keys[i].key, "classic")) fprintf(f, "[remaster]\n");
+        if (!strcmp(keys[i].key, "pad1")) fprintf(f, "[controls]\n");
         fprintf(f, "%s = %d\n", keys[i].key, *keys[i].val);
     }
     fclose(f);

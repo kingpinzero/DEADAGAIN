@@ -4,6 +4,7 @@
 #include "runtime.h"
 #include "remaster.h"
 #include "settings.h"
+#include "pad.h"
 #include <SDL.h>
 #include <stdlib.h>
 
@@ -14,6 +15,7 @@ static SDL_AudioDeviceID audio_dev;
 static uint64_t t0;
 int show_drawlist;
 static void present_now(int force);
+void plat_toggle_menu(void);
 void plat_screenshot_hd(const char *path, int boxes);
 int gl_init(SDL_Window *w);
 void gl_set_vsync(int on);
@@ -105,6 +107,7 @@ static void script_step(void)
         else if (c == 0xff) { snprintf(p, sizeof p, "shot_%03d.bmp", script_i); video_screenshot(p); fprintf(stderr, "screenshot %s at %llums\n", p, (unsigned long long)(now / 1000)); }
         else if (c == 0xfb) { snprintf(p, sizeof p, "win_%03d.bmp", script_i); present_now(1); if (use_gl) gl_screenshot(p); }
         else if (c == 0xfa) { if (!headless) menu_toggle(); }
+        else if (c >= 0xf0 && c <= 0xf3) { extern void pad_test_move(int); pad_test_move(c - 0xf0); }
         else if (c == 0xfe) { plat_quit(); exit(0); }
         else if (menu_open) {
             static const struct { uint8_t xt; int sc; } map[] = {
@@ -126,6 +129,7 @@ static void events(void)
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
         if (ev.type == SDL_QUIT) { settings_save(); plat_quit(); exit(0); }
+        if (pad_event(&ev)) continue;
         if (ev.type == SDL_WINDOWEVENT) { menu_invalidate(); present_now(1); continue; }
         if (ev.type != SDL_KEYDOWN && ev.type != SDL_KEYUP) continue;
         SDL_Scancode sc = ev.key.keysym.scancode;
@@ -137,11 +141,7 @@ static void events(void)
         if (ev.key.repeat) continue;
         if (sc == SDL_SCANCODE_F1 || sc == SDL_SCANCODE_F2 || sc == SDL_SCANCODE_F3 || sc == SDL_SCANCODE_F4) {
             if (!down) continue;
-            if (sc == SDL_SCANCODE_F1) {
-                menu_toggle();
-                /* the game must not see keys that were held when the menu opened */
-                for (int c = 1; c < 0x59; c++) kbd_push((uint8_t)(c | 0x80));
-            }
+            if (sc == SDL_SCANCODE_F1) plat_toggle_menu();
             else if (sc == SDL_SCANCODE_F2) cfg.classic = !cfg.classic;
             else if (sc == SDL_SCANCODE_F3) { cfg.classic = 0; cfg.filter = (cfg.filter + 1) % 4; }
             else show_drawlist = !show_drawlist;
@@ -156,15 +156,24 @@ static void events(void)
     }
 }
 
+void plat_toggle_menu(void)
+{
+    menu_toggle();
+    /* the game must not see keys that were held when the menu opened */
+    for (int c = 1; c < 0x59; c++) kbd_push((uint8_t)(c | 0x80));
+}
+
 void plat_pump(void)
 {
     script_step();
+    pad_update();
     if (headless) return;
     events();
     /* the game is paused while the menu is open */
     while (menu_open) {
         script_step();
         events();
+        pad_update();
         present_now(0);
         SDL_Delay(10);
     }
@@ -400,6 +409,7 @@ void plat_init(int hl)
     }
     SDL_SetWindowMinimumSize(win, 320, 200);
     plat_audio_init();
+    pad_init();
     settings_apply();
 }
 

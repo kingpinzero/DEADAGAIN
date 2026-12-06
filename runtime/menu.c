@@ -9,6 +9,7 @@
 #include "runtime.h"
 #include "settings.h"
 #include "remaster.h"
+#include "pad.h"
 #include <SDL.h>
 #define STB_TRUETYPE_IMPLEMENTATION
 #define STBTT_STATIC
@@ -21,8 +22,8 @@ static int dirty = 1, tab, sel, top;
 static char msg[128];
 
 /* ------------------------------------------------------------- strings */
-enum { TAB_VIDEO, TAB_REMASTER, TAB_AUDIO, TAB_SYSTEM, TAB_COUNT };
-static const char *tab_names[TAB_COUNT] = { "Video", "Remaster", "Audio", "System" };
+enum { TAB_VIDEO, TAB_REMASTER, TAB_CONTROLS, TAB_AUDIO, TAB_SYSTEM, TAB_COUNT };
+static const char *tab_names[TAB_COUNT] = { "Video", "Remaster", "Controls", "Audio", "System" };
 static const char *s_title = "SETTINGS";
 static const char *s_help = "Tab: section      Up/Down: select      Left/Right: change      Enter: confirm      F1/Esc: close";
 #define T(s) (s)
@@ -49,7 +50,8 @@ static void act_defaults(void)
 {
     int fs = cfg.fullscreen;
     settings_t d = { .aspect = 0, .filter = 1, .scanline = 50, .curvature = 30, .mask = 1, .glow = 1, .vignette = 1, .vsync = 1,
-                     .widescreen = 0, .xbr = 1, .hd = 1, .music = 100, .sound = 100 };
+                     .widescreen = 0, .xbr = 1, .hd = 1, .music = 100, .sound = 100,
+                     .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 10, .move_r2 = 11 };
     cfg = d; cfg.fullscreen = fs;
     snprintf(msg, sizeof msg, "Defaults restored");
 }
@@ -91,6 +93,17 @@ static const item_t items_remaster[] = {
     { IT_HDR, "Diagnostics" },
     { IT_CHOICE, "Sprite boxes (F4)", &show_drawlist, CHOICES(c_noyes) },
 };
+static const char *const c_player[] = { "Off", "Player 1", "Player 2" };
+static const item_t items_controls[] = {
+    { IT_HDR, "Gamepads" },
+    { IT_CHOICE, "First pad plays", &cfg.pad1, CHOICES(c_player) },
+    { IT_CHOICE, "Second pad plays", &cfg.pad2, CHOICES(c_player) },
+    { IT_HDR, "One-button moves" },
+    { IT_CHOICE, "L1 / LB", &cfg.move_l1, pad_move_names, PAD_NMOVES },
+    { IT_CHOICE, "R1 / RB", &cfg.move_r1, pad_move_names, PAD_NMOVES },
+    { IT_CHOICE, "L2 / LT", &cfg.move_l2, pad_move_names, PAD_NMOVES },
+    { IT_CHOICE, "R2 / RT", &cfg.move_r2, pad_move_names, PAD_NMOVES },
+};
 static const item_t items_audio[] = {
     { IT_HDR, "Volume" },
     { IT_PERC, "Music (CD)", &cfg.music },
@@ -104,7 +117,7 @@ static const item_t items_system[] = {
 };
 static const struct { const item_t *it; int n; } tabs[TAB_COUNT] = {
     { CHOICES(items_video) }, { CHOICES(items_remaster) },
-    { CHOICES(items_audio) }, { CHOICES(items_system) },
+    { CHOICES(items_controls) }, { CHOICES(items_audio) }, { CHOICES(items_system) },
 };
 
 static void first_selectable(void)
@@ -290,7 +303,13 @@ static void upper(char *d, const char *s)   /* ASCII and accented Latin-1 letter
 static void item_value(const item_t *it, char *v, size_t n)
 {
     v[0] = 0;
-    if (it->type == IT_CHOICE) { int k = *it->val; if (k < 0 || k >= it->nchoices) k = 0; snprintf(v, n, "%s", it->choices[k]); }
+    if (it->type == IT_CHOICE) {
+        int k = *it->val; if (k < 0 || k >= it->nchoices) k = 0;
+        char seq[64];
+        /* a one-button move: its inputs for player 1's fighter, if in a fight */
+        if (it->choices == pad_move_names && pad_move_text(0, k, seq, sizeof seq)) snprintf(v, n, "%s   %s", it->choices[k], seq);
+        else snprintf(v, n, "%s", it->choices[k]);
+    }
     else if (it->type == IT_PERC) snprintf(v, n, "%d%%", *it->val);
 }
 
@@ -369,6 +388,10 @@ int menu_render(uint32_t *out, int W, int H)
     /* help line or message */
     const char *help = msg[0] ? msg : T(s_help);
     char coll[1300];
+    if (!msg[0] && tab == TAB_CONTROLS) {
+        snprintf(coll, sizeof coll, "%d pad(s) connected.  Inputs: U D B F = directions facing right, 1-4 = attacks (X Y A B)", pad_count());
+        help = coll;
+    }
     if (!msg[0] && tab == TAB_REMASTER && remaster_dump_dir()) {
         snprintf(coll, sizeof coll, "Collecting sprites: %d new this session, in %s", sprites_dumped, remaster_dump_dir());
         help = coll;

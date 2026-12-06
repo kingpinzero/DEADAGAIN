@@ -15,6 +15,8 @@ typedef struct {
     int collect;      /* save every new sprite to the folder dump (remaster.c) */
     int music, sound; /* volumes, % */
     int classic;      /* F2: the original picture, exactly as in 1996 */
+    int pad1, pad2;   /* player played by the first / second pad: 0 none, 1, 2 */
+    int move_l1, move_r1, move_l2, move_r2;   /* one-button moves (pad.c) */
 } settings_t;
 
 extern settings_t cfg;

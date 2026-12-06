@@ -142,6 +142,14 @@ What exists so far:
   map (which draw-list item put each pixel there, taken by comparing the target
   before and after every draw), so the stacking of the original frame is kept.
   The HD files come from the user's copy of the game and stay with them.
+* **Gamepads** (`runtime/pad.c`). SDL GameController (XInput, DirectInput,
+  PlayStation, Switch); a pad presses its player's own keys from the game's
+  key table. L1/R1/L2/R2 play a move in one press: the game loads each
+  fighter's moves from its .WCF file into a table (player 1 at 0x994d0,
+  player 2 at 0x997f0: count, move id, up to six input codes) and matches them
+  against the history of key presses; the macro presses, for each code, the key
+  that has that code at that moment (the horizontal codes follow the side the
+  fighter faces), so it works facing either way.
 * **Widescreen** (`runtime/widescreen.c`, experimental). Fights only: menus and
   the other screens stay 4:3. An arena is ~90
   pre-rendered 320x200 views, one per camera position, drawn by
