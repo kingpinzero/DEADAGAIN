@@ -146,7 +146,7 @@ void hook_present_frame(void)
     uint8_t *u = frame_under; frame_under = under_build; under_build = u;
     frame_owner_valid = own_dest == backbuf;
     own_reset();
-    if (getenv("PFD_DUMP_SPRITES")) dump_new_sprites();
+    if (remaster_dump_dir()) dump_new_sprites();
     ws_compose(backbuf);
 }
 int frame_owner_valid;
@@ -159,19 +159,48 @@ int frame_owner_valid;
  *                     (0/255), the 768-byte palette: the input of
  *                     tools/hd_sprites.py */
 static uint32_t seen[65536];
+int sprites_dumped;                       /* this session */
+
+/* where to save: PFD_DUMP_SPRITES, or the folder "dump" next to the game when
+ * F1 > Remaster > Collect sprites is on (created if needed) */
+#include "settings.h"
+#include <sys/stat.h>
+#ifdef _WIN32
+#include <direct.h>
+#define make_dir(p) _mkdir(p)
+#else
+#define make_dir(p) mkdir(p, 0755)
+#endif
+const char *remaster_dump_dir(void)
+{
+    static char dir[1100]; static int made;
+    if (getenv("PFD_DUMP_SPRITES")) return getenv("PFD_DUMP_SPRITES");
+    if (!cfg.collect) return NULL;
+    if (!made) {
+        size_t n = strlen(game_dir);
+        snprintf(dir, sizeof dir, "%s%sdump", game_dir, n && (game_dir[n - 1] == '/' || game_dir[n - 1] == '\\') ? "" : "/");
+        make_dir(dir);
+        made = 1;
+    }
+    return dir;
+}
 
 static void dump_new_sprites(void)
 {
     static uint8_t pix[64000], mask[64000];
-    const char *dir = getenv("PFD_DUMP_SPRITES");
+    const char *dir = remaster_dump_dir();
     uint8_t pal[768]; video_palette_rgb(pal);
     for (int i = 0; i < frame_count; i++) {
         draw_item_t d = frame_list[i];
         if (seen[d.id & 0xffff] == d.id) continue;
         seen[d.id & 0xffff] = d.id;
         d.flip = 0;
+        char path[1300];
+        snprintf(path, sizeof path, "%s/%08x.idx", dir, d.id);
+        FILE *ex = fopen(path, "rb");                    /* saved in an earlier session */
+        if (ex) { fclose(ex); continue; }
         if (!render_unclipped(&d, pix, mask)) continue;
-        char path[512];
+        sprites_dumped++;
         snprintf(path, sizeof path, "%s/%08x_%dx%d.tga", dir, d.id, d.w, d.h);
         FILE *f = fopen(path, "wb");
         if (f) {

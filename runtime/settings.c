@@ -23,7 +23,7 @@ static const struct { const char *key; int *val; int lo, hi; } keys[] = {
     { "fullscreen", &cfg.fullscreen, 0, 1 }, { "aspect", &cfg.aspect, 0, 2 }, { "filter", &cfg.filter, 0, 3 },
     { "scanlines", &cfg.scanline, 0, 100 }, { "curvature", &cfg.curvature, 0, 100 }, { "mask", &cfg.mask, 0, 1 },
     { "glow", &cfg.glow, 0, 1 }, { "vignette", &cfg.vignette, 0, 1 }, { "vsync", &cfg.vsync, 0, 1 },
-    { "widescreen", &cfg.widescreen, 0, 2 }, { "xbr", &cfg.xbr, 0, 1 }, { "hd_sprites", &cfg.hd, 0, 1 }, { "music", &cfg.music, 0, 100 },
+    { "widescreen", &cfg.widescreen, 0, 2 }, { "xbr", &cfg.xbr, 0, 1 }, { "hd_sprites", &cfg.hd, 0, 1 }, { "collect_sprites", &cfg.collect, 0, 1 }, { "music", &cfg.music, 0, 100 },
     { "sound", &cfg.sound, 0, 100 }, { "classic", &cfg.classic, 0, 1 },
 };
 

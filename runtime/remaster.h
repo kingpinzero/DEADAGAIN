@@ -42,3 +42,5 @@ int hd_available(void);
  * previous layer and need uploading (also when it returns 0) */
 int hd_build(const uint8_t *px, int w, int h, const uint8_t *pal, uint32_t **layer, int *y0, int *y1);
 #define HD_SCALE 4
+const char *remaster_dump_dir(void);   /* NULL = not collecting sprites */
+extern int sprites_dumped;

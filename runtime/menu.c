@@ -8,6 +8,7 @@
  * and rasterised with stb_truetype. The game is paused while the menu is open. */
 #include "runtime.h"
 #include "settings.h"
+#include "remaster.h"
 #include <SDL.h>
 #define STB_TRUETYPE_IMPLEMENTATION
 #define STBTT_STATIC
@@ -86,6 +87,7 @@ static const item_t items_remaster[] = {
     { IT_CHOICE, "Picture (F2)", &cfg.classic, CHOICES(c_picture) },
     { IT_CHOICE, "Pixel art smoothing (2xBR)", &cfg.xbr, CHOICES(c_noyes) },
     { IT_CHOICE, "HD sprites (hd folder)", &cfg.hd, CHOICES(c_noyes) },
+    { IT_CHOICE, "Collect sprites for HD (dump folder)", &cfg.collect, CHOICES(c_noyes) },
     { IT_HDR, "Diagnostics" },
     { IT_CHOICE, "Sprite boxes (F4)", &show_drawlist, CHOICES(c_noyes) },
 };
@@ -366,6 +368,11 @@ int menu_render(uint32_t *out, int W, int H)
     }
     /* help line or message */
     const char *help = msg[0] ? msg : T(s_help);
+    char coll[1300];
+    if (!msg[0] && tab == TAB_REMASTER && remaster_dump_dir()) {
+        snprintf(coll, sizeof coll, "Collecting sprites: %d new this session, in %s", sprites_dumped, remaster_dump_dir());
+        help = coll;
+    }
     font_t fh = font(&f_body, (int)(2.3 * u));
     int hw = text_w(fh, help);
     if (hw > pw - 4 * u) { fh = font(&f_body, (int)(2.3 * u * (pw - 4 * u) / hw)); hw = text_w(fh, help); }

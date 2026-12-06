@@ -130,8 +130,9 @@ What exists so far:
 * **Settings menu** (`runtime/menu.c`, F1). Same look as the SSF2T remaster's
   menu, drawn at the window's resolution with stb_truetype and two OFL fonts
   (Anton, Barlow Semi Condensed, in `res/fonts`, embedded at build time).
-* **HD sprites** (`runtime/hd.c`, `tools/hd_sprites.py`). Play once with
-  `PFD_DUMP_SPRITES=<folder>`: every sprite is saved, drawn by the game's own
+* **HD sprites** (`runtime/hd.c`, `tools/hd_sprites.py`). Turn on F1 > Remaster >
+  Collect sprites (or set `PFD_DUMP_SPRITES=<folder>`): every new sprite is saved
+  to `dump` next to the game, drawn by the game's own
   blitter. `tools/hd_sprites.py <folder> <game>/hd [--upscaler CMD]` makes 4x
   versions (built-in Scale4x, or any external upscaler such as Real-ESRGAN)
   and stores them as colour *indices* plus alpha, so that the game's palette
@@ -154,6 +155,11 @@ What exists so far:
   rendered anything (the ends of the camera path, the renderer's void) the
   picture is mirrored. Most arenas look right; some show artefacts at the far
   edges.
+  Arena data is fingerprinted (every arena loads at the same address), views
+  that decode to noise are dropped, whether "keep" pixels mean transparent or
+  "as the previous view" is detected per arena, positions are measured
+  separately near each edge, and each side uses one view for its whole height
+  with per-band offsets matched along the screen edge.
 
 ### Making the code more readable
 
