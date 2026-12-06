@@ -22,7 +22,9 @@ extern int ws_width;                 /* wanted canvas width (320 = 4:3) */
 extern uint8_t ws_canvas[WS_MAXW * 200];
 extern int ws_canvas_w;              /* width of the last composed frame (320 = not available) */
 void ws_compose(uint32_t backbuf, uint32_t shown);
-void ws_shown(const uint8_t *frame);   /* the picture actually shown, for the middle */
+void ws_shown(const uint8_t *frame);
+void ws_warp(const int *quad);
+void ws_zoom(int z, const uint8_t *shown);         /* the game's zoom, applied to the canvas */   /* the picture actually shown, for the middle */
 extern int remaster_quiet;
 int remaster_draw_index(void);           /* set while the runtime itself calls the blitter */
 

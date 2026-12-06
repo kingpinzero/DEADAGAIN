@@ -12,6 +12,7 @@
  * standing at the border) are drawn again, unclipped, by the game's own blitter
  * into a scratch buffer, and the part outside the 4:3 view is pasted in. */
 #include "runtime.h"
+#include <math.h>
 #include "remaster.h"
 #include <stdlib.h>
 #include <string.h>
@@ -451,6 +452,9 @@ void ws_compose(uint32_t backbuf, uint32_t shown)
             }
         }
     }
+    /* the game leaves junk in column 0 (unseen at 320 wide, a dotted line
+     * in the middle of a wide picture) */
+    for (int y = 0; y < 200; y++) work[y * W + ext] = work[y * W + ext + 1];
     memcpy(ws_canvas, work, (size_t)W * 200);
     memcpy(ws_owner, own, (size_t)W * 200 * sizeof *own);
     memcpy(ws_wrote, wrote, (size_t)W * 200); memcpy(ws_under, under, (size_t)W * 200);
@@ -463,5 +467,60 @@ void ws_shown(const uint8_t *frame)
 {
     int W = ws_canvas_w, ext = (W - 320) / 2;
     if (W <= 320) return;
-    for (int y = 0; y < 200; y++) memcpy(ws_canvas + y * W + ext, frame + y * 320, 320);
+    for (int y = 0; y < 200; y++) { memcpy(ws_canvas + y * W + ext, frame + y * 320, 320); ws_canvas[y * W + ext] = frame[y * 320 + 1]; }
+}
+
+/* The game zooms the fight picture (and shakes it, and shows it small in a
+ * few scenes) by drawing the 320x200 frame as a textured quad: corners q[0..7]
+ * = top left, top right, bottom right, bottom left, in screen pixels. The wide
+ * canvas gets the same treatment, the quad extended to its width, so the sides
+ * zoom with the middle. (Affine, from three corners: the game's quads are
+ * rectangles, possibly shifted.) */
+void ws_warp(const int *q)
+{
+    int W = ws_canvas_w, ext = (W - 320) / 2;
+    if (W <= 320) return;
+    static uint8_t src[WS_MAXW * 200];
+    memcpy(src, ws_canvas, (size_t)W * 200);
+    /* screen = TL + U * u + V * v, with u in source pixels across 320, v across 200 */
+    double ux = (q[2] - q[0]) / 320.0, uy = (q[3] - q[1]) / 320.0;
+    double vx = (q[6] - q[0]) / 200.0, vy = (q[7] - q[1]) / 200.0;
+    double det = ux * vy - uy * vx;
+    if (det > -1e-6 && det < 1e-6) return;
+    for (int y = 0; y < 200; y++) {
+        double dy = y + 0.5 - q[1];
+        for (int x = -ext; x < 320 + ext; x++) {
+            double dx = x + 0.5 - q[0];
+            double u = (dx * vy - dy * vx) / det, v = (ux * dy - uy * dx) / det;
+            int su = (int)floor(u) + ext, sv = (int)floor(v);
+            ws_canvas[y * W + x + ext] = su >= 0 && su < W && sv >= 0 && sv < 200 ? src[sv * W + su] : 0x10;
+        }
+    }
+    /* the HD layer can't follow a zoom */
+    for (int i = 0; i < W * 200; i++) ws_owner[i] = -1;
+}
+
+/* The game's zoom (an option): fn_64acd copies the frame to the screen
+ * enlarged, cropping z columns (half on each side) and z rows (3/4 at the
+ * top); the top 43 rows, with the HUD, come from a buffer of their own. The
+ * same mapping, extended to the canvas width, keeps the sides in step with
+ * the middle, which is taken as the game drew it. */
+void ws_zoom(int z, const uint8_t *shown)
+{
+    int W = ws_canvas_w, ext = (W - 320) / 2;
+    if (W <= 320) return;
+    if (z <= 0 || z >= 160) { ws_shown(shown); return; }
+    static uint8_t src[WS_MAXW * 200];
+    memcpy(src, ws_canvas, (size_t)W * 200);
+    for (int y = 0; y < 200; y++) {
+        int sy = (200 - z) * y / 200 + (z * 3 >> 2);
+        if (sy > 199) sy = 199;
+        for (int x = -ext; x < 320 + ext; x++) {
+            int sx = z / 2 + (int)floor((double)x * (320 - z) / 320.0) + ext;
+            ws_canvas[y * W + x + ext] = sx >= 0 && sx < W ? src[sy * W + sx] : 0x10;
+        }
+        /* the middle exactly as the game drew it */
+        memcpy(ws_canvas + y * W + ext, shown + y * 320, 320);
+    }
+    for (int i = 0; i < W * 200; i++) ws_owner[i] = -1;
 }

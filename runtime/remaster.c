@@ -160,13 +160,33 @@ static void remaster_flip(uint32_t backbuf, uint32_t shown)
  * write the picture to VGA memory. The frame is taken at its start (at its
  * end the back buffer already holds the next frame's arena), the picture as
  * shown is put in the middle of the canvas at its end. */
-static int in_fight_flip;
+static int in_fight_flip, fight_fx_shown, fight_zoom;
 void hook_fight_flip(void)
 {
-    in_fight_flip = 1;
+    in_fight_flip = 1; fight_fx_shown = 0;
     if (remaster_quiet) return;
     uint32_t backbuf = RD32(A(0x9cc44));
     remaster_flip(backbuf, backbuf);
+    /* which way fight_flip will show the frame (same tests as the game);
+     * the 8-corner quad is the shake when hit, the small picture a scene */
+    int q[8];
+    if (RD8(A(0x91d37))) {                    /* the picture small in the middle */
+        static const int small[8] = { 0x77, 0x31, 0xc6, 0x31, 0xc6, 0x62, 0x77, 0x62 };
+        memcpy(q, small, sizeof q);
+    } else if (RD8(A(0x91d38)) == 8) {        /* shake: corner offsets from a table */
+        int t[8];
+        for (int i = 0; i < 8; i++) t[i] = (int16_t)RD16(A(0x91d80) + RD8(A(0x99b70) + i) * 2);
+        int z[8] = { -t[0], -t[1], 320 + t[2], -t[3], 320 + t[4], 200 + t[5], -t[6], 200 + t[7] };
+        memcpy(q, z, sizeof q);
+    } else {
+        /* zoom (an option of the game): taken at the end, see ws_zoom */
+        fight_fx_shown = RD8(A(0xa8071)) != 0;
+        fight_zoom = (int32_t)RD32(A(0x9280c)) >> 8;
+        if (fight_fx_shown && fight_zoom > 0) frame_owner_valid = 0;
+        return;
+    }
+    frame_owner_valid = 0;                     /* the HD layer can't follow a zoom */
+    ws_warp(q);
 }
 void hook_fight_flip_exit(void)
 {
@@ -174,7 +194,7 @@ void hook_fight_flip_exit(void)
     if (remaster_quiet) return;
     uint32_t shown = RD32(A(0x9ca48));
     for (int y = 0; y < 200; y++) memcpy(flip_frame + y * 320, MEM + ((shown + (uint32_t)y * 320) & MEM_MASK), 320);
-    ws_shown(flip_frame);
+    if (fight_fx_shown) ws_zoom(fight_zoom, flip_frame);
 }
 
 void hook_present_frame(void)
