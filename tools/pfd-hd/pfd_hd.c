@@ -297,8 +297,8 @@ int main(int argc, char **argv)
         char vp[1300]; snprintf(vp, sizeof vp, "%s" SEP "pfd-hd-version.txt", out);
         FILE *vf = fopen(vp, "r"); int ver = 0;
         if (vf) { if (fscanf(vf, "%d", &ver) != 1) ver = 0; fclose(vf); }
-        if (ver != 4) { if (!force) say("  HD sprites from an older version: making them all again\n"); force = 1; }
-        vf = fopen(vp, "w"); if (vf) { fprintf(vf, "4\n"); fclose(vf); }
+        if (ver != 5) { if (!force) say("  HD sprites from an older version: making them all again\n"); force = 1; }
+        vf = fopen(vp, "w"); if (vf) { fprintf(vf, "5\n"); fclose(vf); }
     }
     sprite_t *todo = calloc(nn ? nn : 1, sizeof *todo); int nt = 0;
     for (int i = 0; i < nn; i++) {
@@ -413,6 +413,17 @@ int main(int argc, char **argv)
                     idx[k] = (uint8_t)best;
                 }
             }
+            {   /* the AI picture itself, in true colour, for the game (hd.c) */
+                char q[1300], r[1300];
+                snprintf(q, sizeof q, "%s" SEP "%s_rgb.png", out, sp->fp); snprintf(r, sizeof r, "%s" SEP "%s.pal", out, sp->fp);
+                if (big) {
+                    uint8_t *o = malloc((size_t)W * H * 4);
+                    for (int k = 0; k < W * H; k++) { memcpy(o + k * 4, big + k * 3, 3); o[k * 4 + 3] = alpha[k]; }
+                    stbi_write_png(q, W, H, 4, o, W * 4);
+                    free(o);
+                    FILE *pf = fopen(r, "wb"); if (pf) { fwrite(sp->pal, 1, 768, pf); fclose(pf); }
+                } else { remove(q); remove(r); }
+            }
             if (big) stbi_image_free(big);
             remove(p);
             snprintf(p, sizeof p, "%s" SEP "%s.png", tin, sp->fp); remove(p);
@@ -444,7 +455,7 @@ int main(int argc, char **argv)
     if (f && d) {
         while ((e = readdir(d))) {
             size_t l = strlen(e->d_name);
-            if (l < 5 || strcmp(e->d_name + l - 4, ".png") || (l > 8 && !strcmp(e->d_name + l - 8, "_ref.png"))) continue;
+            if (l < 5 || strcmp(e->d_name + l - 4, ".png") || (l > 8 && !strcmp(e->d_name + l - 8, "_ref.png")) || (l > 8 && !strcmp(e->d_name + l - 8, "_rgb.png"))) continue;
             fprintf(f, "%.*s\n", (int)(l - 4), e->d_name); total++;
         }
     }

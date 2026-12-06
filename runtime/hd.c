@@ -29,6 +29,8 @@ typedef struct {
     int w, h;                  /* original size */
     uint8_t *ref;              /* w*h: index, alpha */
     uint8_t *hd;               /* (w*4)*(h*4): index, alpha */
+    uint8_t *rgb;              /* optional (w*4)*(h*4) RGBA: the AI picture in true colour */
+    uint8_t pal[768];          /* with rgb: the palette the sprite was collected with */
 } hd_sprite;
 
 #define HD_TABLE 16384
@@ -87,7 +89,19 @@ static hd_sprite *lookup(uint32_t fp, int w, int h)
             fprintf(stderr, "HD sprite %08x: wrong size, ignored\n", fp);
             return NULL;
         }
-        s->w = w; s->h = h; s->ref = ref; s->hd = hd; s->state = 2;
+        s->w = w; s->h = h; s->ref = ref; s->hd = hd; s->state = 2; s->rgb = NULL;
+        /* true colour version (PrayForDeath-HD with Real-ESRGAN): <fp>_rgb.png + <fp>.pal */
+        snprintf(path, sizeof path, "%s/%08x.pal", hd_dir, fp);
+        FILE *pf = fopen(path, "rb");
+        if (pf) {
+            int okp = fread(s->pal, 1, 768, pf) == 768;
+            fclose(pf);
+            snprintf(path, sizeof path, "%s/%08x_rgb.png", hd_dir, fp);
+            int qw, qh, qn;
+            uint8_t *rgb = okp ? stbi_load(path, &qw, &qh, &qn, 4) : NULL;
+            if (rgb && qw == hw && qh == hh) s->rgb = rgb;
+            else if (rgb) stbi_image_free(rgb);
+        }
         return s;
     }
     return NULL;
@@ -129,7 +143,7 @@ int hd_build(const uint8_t *px, int W, int H, const uint8_t *pal, uint32_t **lay
         const draw_item_t *d = &frame_list[k];
         int left = (d->flip ? d->x - d->w + 1 : d->x) + ext;
         /* colour remapping for this frame: original index -> index written */
-        uint8_t remap[256];
+        uint8_t remap[256], vis[256] = { 0 };
         for (int i = 0; i < 256; i++) remap[i] = (uint8_t)i;
         for (int y = 0; y < d->h; y++) {
             int sy = d->y + y; if (sy < 0 || sy >= 200) continue;
@@ -139,8 +153,22 @@ int hd_build(const uint8_t *px, int W, int H, const uint8_t *pal, uint32_t **lay
                 if (OWNER(p) != k) continue;
                 int lx = d->flip ? d->w - 1 - x : x;
                 const uint8_t *r = s->ref + (y * d->w + lx) * 2;
-                if (r[1]) remap[r[0]] = px[p];
+                if (r[1]) { remap[r[0]] = px[p]; vis[r[0]] = 1; }
             }
+        }
+        /* true colour sprites: the colour each index has now minus the one
+         * it had when collected (palette changes, fades, the other player's
+         * colours) is added to the AI picture */
+        int dl[256][3];
+        if (s->rgb) {
+            int sum[3] = { 0, 0, 0 }, ns = 0;
+            for (int i = 0; i < 256; i++) {
+                const uint8_t *now = (const uint8_t *)&lut[remap[i]];
+                for (int c = 0; c < 3; c++) dl[i][c] = now[c] - s->pal[i * 3 + c];
+                if (vis[i]) { for (int c = 0; c < 3; c++) sum[c] += dl[i][c]; ns++; }
+            }
+            /* indices the frame didn't show: the average change of the others */
+            for (int i = 0; i < 256; i++) if (!vis[i]) for (int c = 0; c < 3; c++) dl[i][c] = ns ? sum[c] / ns : 0;
         }
         int hw = d->w * S;
         for (int hy = 0; hy < d->h * S; hy++) {
@@ -154,7 +182,15 @@ int hd_build(const uint8_t *px, int W, int H, const uint8_t *pal, uint32_t **lay
                 int lx = d->flip ? hw - 1 - hx : hx;
                 const uint8_t *h = s->hd + (hy * hw + lx) * 2;
                 uint32_t *dst = out + sx * S + hx % S;
-                if (h[1] >= 128) { *dst = lut[remap[h[0]]]; wrote_row = 1; }
+                if (h[1] >= 128) {
+                    if (s->rgb) {
+                        const uint8_t *q = s->rgb + (size_t)(hy * hw + lx) * 4;
+                        int c0 = q[0] + dl[h[0]][0], c1 = q[1] + dl[h[0]][1], c2 = q[2] + dl[h[0]][2];
+                        c0 = c0 < 0 ? 0 : c0 > 255 ? 255 : c0; c1 = c1 < 0 ? 0 : c1 > 255 ? 255 : c1; c2 = c2 < 0 ? 0 : c2 > 255 ? 255 : c2;
+                        *dst = 0xff000000u | (uint32_t)c2 << 16 | (uint32_t)c1 << 8 | (uint32_t)c0;
+                    } else *dst = lut[remap[h[0]]];
+                    wrote_row = 1;
+                }
                 else if (o == k && !*dst) { *dst = lut[under[p]]; wrote_row = 1; }
             }
             if (wrote_row) { int ly = sy * S + hy % S; if (ly < y0) y0 = ly; if (ly + 1 > y1) y1 = ly + 1; }

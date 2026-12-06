@@ -229,6 +229,13 @@ void plat_screenshot_hd(const char *path, int boxes)
         uint32_t *layer; int a0, a1;
         if (hd_build(last_px, w, h, last_pal, &layer, &a0, &a1)) {
             int S = HD_SCALE, LW = w * S, LH = h * S;
+            char op[600]; snprintf(op, sizeof op, "%s.orig.ppm", getenv("PFD_HDSHOT"));
+            FILE *g = fopen(op, "wb");
+            if (g) {
+                fprintf(g, "P6 %d %d 255\n", LW, LH);
+                for (int y = 0; y < LH; y++) for (int x = 0; x < LW; x++) fwrite(last_pal + last_px[(y / S) * w + x / S] * 3, 1, 3, g);
+                fclose(g);
+            }
             FILE *f = fopen(getenv("PFD_HDSHOT"), "wb");
             if (f) {
                 fprintf(f, "P6 %d %d 255\n", LW, LH);
