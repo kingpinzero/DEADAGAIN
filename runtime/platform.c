@@ -23,6 +23,9 @@ void gl_layout(int ow, int oh, int fw, int fh, int *vx, int *vy, int *vw, int *v
 void gl_present(const uint32_t *rgb, int tw, int th, int fw, int fh, const uint32_t *ovl, int ovl_dirty,
                 const uint32_t *hd, int hd_on, int hd_y0, int hd_y1);
 void gl_screenshot(const char *path);
+void gl_set_side(const uint32_t *rgba, int dirty, int over);
+int panels_frame(uint32_t *rgba, int w, int h, int vx, int vw, int fighter, int *over);
+int moves_panel_fighter(int player);
 void scale_2xbr(const uint32_t *src, int w, int h, uint32_t *dst);
 
 /* ------------------------------------------------------------ keyboard */
@@ -108,6 +111,10 @@ static void script_step(void)
         else if (c == 0xfb) { snprintf(p, sizeof p, "win_%03d.bmp", script_i); present_now(1); if (use_gl) gl_screenshot(p); }
         else if (c == 0xfa) { if (!headless) menu_toggle(); }
         else if (c >= 0xf0 && c <= 0xf3) { extern void pad_test_move(int); pad_test_move(c - 0xf0); }
+        else if (c == 0xf8) {   /* data segment snapshot, for finding variables */
+            snprintf(p, sizeof p, "mem_%03d.bin", script_i);
+            FILE *f = fopen(p, "wb"); if (f) { fwrite(MEM + A(0x80000), 1, 0x40000, f); fclose(f); }
+        }
         else if (c == 0xfe) { plat_quit(); exit(0); }
         else if (menu_open) {
             static const struct { uint8_t xt; int sc; } map[] = {
@@ -322,6 +329,22 @@ static void present_now(int force)
     if (use_gl) SDL_GL_GetDrawableSize(win, &ow, &oh); else SDL_GetRendererOutputSize(ren, &ow, &oh);
     int odirty; const uint32_t *ovl = build_overlay(ow, oh, &odirty);
     if (key != key_last) force = 1;
+    /* artwork and move panels: rebuilt when what they show changes */
+    if (use_gl) {
+        static uint32_t *side; static size_t side_cap; static char side_key[256];
+        int vx, vy, vw, vh; gl_layout(ow, oh, w, h, &vx, &vy, &vw, &vh);
+        int wide = s->widescreen && ws_width > 320;
+        int fighter = !s->classic && cfg.panels && !wide ? moves_panel_fighter(cfg.panels - 1) : -1;
+        char k[256]; snprintf(k, sizeof k, "%dx%d %d %d %d %d %s %d", ow, oh, vx, vw, fighter, cfg.lang, s->classic ? "" : cfg.art, wide);
+        if (strcmp(k, side_key)) {
+            snprintf(side_key, sizeof side_key, "%s", k);
+            size_t n = (size_t)ow * oh;
+            if (n > side_cap) { free(side); side = malloc(n * 4); side_cap = n; }
+            int over = 0, on = !s->classic && side && panels_frame(side, ow, oh, vx, vw, fighter, &over);
+            gl_set_side(on ? side : NULL, 1, over);
+            force = 1;
+        }
+    }
     if (!force && !new_frame && !odirty) return;
     key_last = key;
     const uint32_t *src = rgb; int tw = w, th = h;
@@ -400,8 +423,10 @@ void plat_init(int hl)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     Uint32 fl = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (cfg.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+    int ww = 1280, wh = 800;
+    if (getenv("PFD_WINSIZE")) sscanf(getenv("PFD_WINSIZE"), "%dx%d", &ww, &wh);   /* tests */
     if (!getenv("PFD_NOGL")) {
-        win = SDL_CreateWindow("Pray for Death", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 800, fl | SDL_WINDOW_OPENGL);
+        win = SDL_CreateWindow("Pray for Death", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ww, wh, fl | SDL_WINDOW_OPENGL);
         if (win && gl_init(win)) use_gl = 1;
         else { if (win) SDL_DestroyWindow(win); win = NULL; fprintf(stderr, "OpenGL 3.3 not available: plain renderer, no filters\n"); }
     }

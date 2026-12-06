@@ -7,6 +7,7 @@ settings_t cfg = {
     .fullscreen = 0, .aspect = 0, .filter = 1, .scanline = 50, .curvature = 30,
     .mask = 1, .glow = 1, .vignette = 1, .vsync = 1,
     .widescreen = 0, .xbr = 1, .hd = 1, .music = 100, .sound = 100, .classic = 0, .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 11, .move_r2 = 12,
+    .panels = 1, .art = "pray_for_death_panels.png",
 };
 
 const settings_t *settings_effective(void)
@@ -27,7 +28,7 @@ static const struct { const char *key; int *val; int lo, hi; } keys[] = {
     { "sound", &cfg.sound, 0, 100 }, { "classic", &cfg.classic, 0, 1 },
     { "pad1", &cfg.pad1, 0, 2 }, { "pad2", &cfg.pad2, 0, 2 },
     { "pad_l1", &cfg.move_l1, 0, 12 }, { "pad_r1", &cfg.move_r1, 0, 12 }, { "pad_l2", &cfg.move_l2, 0, 12 }, { "pad_r2", &cfg.move_r2, 0, 12 },
-    { "game_texts", &cfg.lang, 0, 1 },
+    { "game_texts", &cfg.lang, 0, 1 }, { "move_panels", &cfg.panels, 0, 2 },
 };
 
 static void ini_path(char *out, size_t n)
@@ -44,7 +45,8 @@ void settings_load(void)
     if (!f) return;
     char line[256];
     while (fgets(line, sizeof line, f)) {
-        char k[64]; int v;
+        char k[64]; int v; char sv[128];
+        if (sscanf(line, " artwork = %127[^\r\n]", sv) == 1) { snprintf(cfg.art, sizeof cfg.art, "%s", sv); continue; }
         if (sscanf(line, " %63[a-z_] = %d", k, &v) != 2) continue;
         for (size_t i = 0; i < sizeof keys / sizeof *keys; i++)
             if (!strcmp(k, keys[i].key)) *keys[i].val = v < keys[i].lo ? keys[i].lo : v > keys[i].hi ? keys[i].hi : v;
@@ -64,6 +66,7 @@ void settings_save(void)
         if (!strcmp(keys[i].key, "pad1")) fprintf(f, "[controls]\n");
         fprintf(f, "%s = %d\n", keys[i].key, *keys[i].val);
     }
+    fprintf(f, "artwork = %s\n", cfg.art);
     fclose(f);
 }
 

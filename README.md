@@ -201,3 +201,17 @@ executable, when F1 > System > Game texts is set to Italiano. The format is
 plain UTF-8 text, one `[FILE.INS n]` block per text; accented letters are mapped
 to the code page 437 glyphs of the game's font. The translation itself is not
 part of this repository, since it is derived from the game's own text.
+
+## Artwork and move panels
+
+With a wide window and the game in 4:3, the sides show an artwork from the
+`artwork` folder (next to `PRAY.EXE` or the executable; any PNG/JPG, picked in
+F1 > Remaster; a PNG with transparency goes over the game like a bezel) and two
+move panels for player 1 or 2: specials and combo breaker on the left, killer
+chain, deadly and idiot move on the right. They follow the cursor on the select
+screen and stay during the fight; the text always stays inside its column (the
+font shrinks when needed). The moves are read from the fighter's `.WCF` file
+(`runtime/moves.c`), named after the manual and the game's own hint screens.
+`artwork/pray_for_death_panels.png` is original, drawn by
+`tools/make_artwork.py` (procedural: no image from the game); its frames are
+where the panels go (see `runtime/panels.inc`).

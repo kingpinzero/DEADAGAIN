@@ -39,6 +39,11 @@ typedef struct {
     void (*action)(void);
 } item_t;
 
+#define ART_MAX 48
+static const char *art_choices[ART_MAX + 1] = { "Off" };
+static int art_sel, art_count;
+static void art_scan(void);
+static void art_sync(void);
 static const char *const c_noyes[] = { "Off", "On" };
 static const char *const c_screen[] = { "Window", "Fullscreen" };
 static const char *const c_aspect[] = { "4:3", "4:3 integer", "Stretch" };
@@ -53,8 +58,9 @@ static void act_defaults(void)
     int fs = cfg.fullscreen, lang = cfg.lang;
     settings_t d = { .aspect = 0, .filter = 1, .scanline = 50, .curvature = 30, .mask = 1, .glow = 1, .vignette = 1, .vsync = 1,
                      .widescreen = 0, .xbr = 1, .hd = 1, .music = 100, .sound = 100,
-                     .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 11, .move_r2 = 12 };
-    cfg = d; cfg.fullscreen = fs; cfg.lang = lang;
+                     .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 11, .move_r2 = 12,
+                     .panels = 1, .art = "pray_for_death_panels.png" };
+    cfg = d; cfg.fullscreen = fs; cfg.lang = lang; art_scan();
     snprintf(msg, sizeof msg, "Defaults restored");
 }
 static int quit_armed;
@@ -86,7 +92,11 @@ static const item_t items_video[] = {
     { IT_CHOICE, "Glow", &cfg.glow, CHOICES(c_noyes) },
     { IT_CHOICE, "Vignette", &cfg.vignette, CHOICES(c_noyes) },
 };
-static const item_t items_remaster[] = {
+static const char *const c_panels[] = { "Off", "Player 1", "Player 2" };
+static item_t items_remaster[] = {
+    { IT_HDR, "Artwork and move panels (sides of a wide screen)" },
+    { IT_CHOICE, "Artwork (artwork folder)", &art_sel, art_choices, 1 },
+    { IT_CHOICE, "Move panels", &cfg.panels, CHOICES(c_panels) },
     { IT_HDR, "Graphics" },
     { IT_CHOICE, "Picture (F2)", &cfg.classic, CHOICES(c_picture) },
     { IT_CHOICE, "Pixel art smoothing (2xBR)", &cfg.xbr, CHOICES(c_noyes) },
@@ -135,7 +145,7 @@ void menu_invalidate(void) { dirty = 1; }
 void menu_toggle(void)
 {
     menu_open = !menu_open; dirty = 1; msg[0] = 0; quit_armed = 0;
-    if (menu_open) first_selectable();
+    if (menu_open) { art_scan(); items_remaster[1].nchoices = art_count + 1; first_selectable(); }
     else settings_save();
     SDL_PauseAudio(menu_open);
 }
@@ -167,7 +177,7 @@ int menu_key(int sc, int shift)
     }
     default: return 1;   /* the game doesn't see keys while the menu is open */
     }
-    if (changed) settings_apply();
+    if (changed) { art_sync(); settings_apply(); }
     dirty = 1;
     return 1;
 }
@@ -414,3 +424,5 @@ int menu_render(uint32_t *out, int W, int H)
     text(&c, fh, help, px + (pw - hw) / 2, py + ph - (int)(5.0 * u), FLAT, msg[0] ? 255 : 165, msg[0] ? 220 : 165, msg[0] ? 90 : 190);
     return 1;
 }
+
+#include "panels.inc"
