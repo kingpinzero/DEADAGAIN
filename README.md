@@ -196,11 +196,19 @@ released under the MIT license (see `LICENSE`).
 ## Game texts in another language
 
 `runtime/lang.c` rebuilds the game's `.INS` text files (taunts, fighter cards,
-endings, hints) in memory from `lang/it.txt` placed next to `PRAY.EXE` or the
-executable, when F1 > System > Game texts is set to Italiano. The format is
-plain UTF-8 text, one `[FILE.INS n]` block per text; accented letters are mapped
-to the code page 437 glyphs of the game's font. The translation itself is not
-part of this repository, since it is derived from the game's own text.
+endings, hints, cheats) in memory from `lang/<code>.txt` (placed next to
+`PRAY.EXE` or the executable), chosen in F1 > System > Game texts. The graphic
+texts (Ready to Die, Fight!...) stay as in the original.
+
+The translations are plain UTF-8 text files in the [`lang`](lang) folder of
+this repository, one `[FILE.INS n]` block per text, with instructions at the
+top: anyone can correct them or start a new language with a text editor, and
+the game reloads the file while it runs. Contributions are welcome.
+
+Limits of the game's font: accented letters are mapped to the code page 437
+glyphs it has (à â ä ç é è ê ë î ï ì ô ö ò û ù ü á í ó ú ñ ¿ ¡). It has no
+uppercase accented letters, no Ç and no ã / õ: those are written without
+the accent (È becomes E', ã becomes a).
 
 ## Artwork and move panels
 

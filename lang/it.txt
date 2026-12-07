@@ -1,0 +1,1465 @@
+# Pray for Death - traduzione italiana dei testi
+#
+# Ogni blocco [FILE n] sostituisce il testo n del file del gioco, riga per riga.
+# Righe che iniziano con # = commenti. Una riga vuota chiude il blocco.
+# Un blocco che manca (o il file che manca) lascia il testo inglese.
+# Lettere accentate: a' e' i' o' u' si possono scrivere à è é ì ò ù; il font del
+# gioco ha anche á í ó ú ñ ü ç ê ë â ä ô ö û ¿ ¡. Maiuscole accentate: no (E').
+# Lunghezze indicative: frasi prima del combattimento 26 caratteri e al massimo
+# 4 righe; schede 36; finali e suggerimenti 34.
+#
+# Frasi prima del combattimento: il file è di chi parla, il numero dice a chi:
+#  0 Chtulhu  1 Maelstrom  2 Painbringer  3 Murgan  4 Pantera  5 Anubi
+#  6 Jan Fun  7 Uriel  8 Wolfrich  9 Xenobius  10 Pain  11 Death  12 extra
+
+# ---------------------------------------------------------------- ANUBI
+[ANUBI.INS 0]
+Non ti ho già visto
+con Nyarlathotep,
+tempo fa?
+
+[ANUBI.INS 1]
+Il tuo cuore pesa
+più di un relitto...
+
+[ANUBI.INS 2]
+Sei proprio una strana
+specie di mummia!
+
+[ANUBI.INS 3]
+Tu, un demone?
+Conoscerai Kheperi.
+
+[ANUBI.INS 4]
+Perché non celebri
+un rito prima di ogni
+sacrificio?
+
+[ANUBI.INS 5]
+Chi osa imitarmi?
+
+[ANUBI.INS 6]
+Fossi un nobile,
+potresti chiedere
+l'immortalità!
+
+[ANUBI.INS 7]
+Quale Faraone
+è il tuo padrone?
+
+[ANUBI.INS 8]
+Potresti essere
+il mio schiavo...
+
+[ANUBI.INS 9]
+Cosa puoi fare
+contro un Dio?
+
+[ANUBI.INS 10]
+Ricorda: io sono un Dio,
+tu solo
+un elementale!
+
+[ANUBI.INS 11]
+È colpa tua se
+il mio culto è sparito,
+tu...
+
+[ANUBI.INS 12]
+Che Amon Ra
+ti perdoni!
+
+# ---------------------------------------------------------------- CHTULHU
+[CTULU.INS 0]
+Muori! Ya shub ni gur'rat!
+
+[CTULU.INS 1]
+Pazzo! Ti servono
+secoli per dominare
+la magia del Necronomicon!
+
+[CTULU.INS 2]
+Nemmeno l'antica
+tecnologia mi ha vinto!
+
+[CTULU.INS 3]
+L'Inferno?
+Ho patito di peggio!
+
+[CTULU.INS 4]
+Seguimi, e danzerai
+per sempre nel nome
+di Nyarlathotep!
+
+[CTULU.INS 5]
+Dio Antico?
+Io sono più vecchio
+dell'universo stesso!
+
+[CTULU.INS 6]
+Risorto dalla morte?
+Tornaci subito,
+mortale!
+
+[CTULU.INS 7]
+Nella mia dimensione,
+gli angeli sono diversi...
+
+[CTULU.INS 8]
+Ti ucciderò, umano!
+
+[CTULU.INS 9]
+E tu ti definisci
+uno stregone!?
+
+[CTULU.INS 10]
+Torna da dove
+sei venuto, se vuoi
+sopravvivere...
+
+[CTULU.INS 11]
+Combattere la Morte...
+interessante.
+
+[CTULU.INS 12]
+Ya yogg so thoth!
+
+# ---------------------------------------------------------------- DEATH
+[DEATH.INS 0]
+Con cosa
+ti fai la barba?
+
+[DEATH.INS 1]
+Nessuna lama mi ferisce...
+vale anche per te?
+
+[DEATH.INS 2]
+Da giocattolo umano
+a noia della Morte...
+cerca di durare!
+
+[DEATH.INS 3]
+Ho sempre amato
+le corride!
+Olé!
+
+[DEATH.INS 4]
+Facciamo lo stesso
+lavoro... ma io
+lo faccio meglio!
+
+[DEATH.INS 5]
+Ti regalerò un
+sarcofago nuovo
+alla fine...
+con TE dentro!
+
+[DEATH.INS 6]
+Ho visto tutti
+i tuoi film...
+Un autografo
+prima di morire?
+
+[DEATH.INS 7]
+Bel vestito...
+Dove l'hai preso?
+
+[DEATH.INS 8]
+Ehi! Ciccione
+senza cervello,
+di' cheeeeeeeese...
+
+[DEATH.INS 9]
+Un insetto a due zampe!
+AH! AH! AH!
+
+[DEATH.INS 10]
+Odio le tue
+citazioni musicali...
+
+[DEATH.INS 11]
+Mi sembra di conoscerti!
+
+[DEATH.INS 12]
+Sì! Noto una PALLIDA
+somiglianza!
+
+# ---------------------------------------------------------------- JAN FUN
+[JANFUN.INS 0]
+Che cosa sei?
+
+[JANFUN.INS 1]
+I veri guerrieri non
+temono gli spiriti!
+
+[JANFUN.INS 2]
+Un uomo meccanico?
+Che meraviglia!
+
+[JANFUN.INS 3]
+La mia anima è protetta
+dalla concentrazione...
+
+[JANFUN.INS 4]
+Combattere senza
+controllo di sé porta
+all'imperfezione...
+
+[JANFUN.INS 5]
+Ora vedrai
+il drago agitare
+la coda...
+
+[JANFUN.INS 6]
+Spero che tu
+ti sia allenato...
+
+[JANFUN.INS 7]
+Sarà un onore
+batterti,
+essere celeste...
+
+[JANFUN.INS 8]
+Non m'importa
+della tua storia,
+devo combattere...
+
+[JANFUN.INS 9]
+Sei come gli altri
+ciarlatani incontrati
+finora...
+
+[JANFUN.INS 10]
+Sarà un incontro duro!
+
+[JANFUN.INS 11]
+Morte...
+ti mostrerò
+il segreto!
+
+[JANFUN.INS 12]
+Sento il tuo Chi...
+non c'è niente
+di buono!
+
+# ---------------------------------------------------------------- MAELSTROM
+[MAEL.INS 0]
+Ti insegnerò il vero
+senso del Necronomicon!
+
+[MAEL.INS 1]
+Tu...
+Debole ectoplasma!
+
+[MAEL.INS 2]
+Un robot? Non c'è onore
+nell'ucciderti!
+
+[MAEL.INS 3]
+Presto le mie lame
+berranno il tuo sangue!
+
+[MAEL.INS 4]
+Unisciti al mio esercito!
+
+[MAEL.INS 5]
+Il solo Dio qui sono io!
+
+[MAEL.INS 6]
+Le arti marziali non
+servono contro la magia!
+
+[MAEL.INS 7]
+Arrenditi o muori!
+
+[MAEL.INS 8]
+Odio i vichinghi...
+
+[MAEL.INS 9]
+Non ti dirò nulla
+sul Necronomicon!
+
+[MAEL.INS 10]
+Morirai,
+stupido elementale.
+
+[MAEL.INS 11]
+Che onore!
+
+[MAEL.INS 12]
+Dovrai usare il tuo
+incantesimo migliore!
+
+# ---------------------------------------------------------------- MURGAN
+[MURGAN.INS 0]
+Nel nome di Astaroth
+divorerò la tua anima!
+
+[MURGAN.INS 1]
+Ti riporterò
+all'Inferno!
+
+[MURGAN.INS 2]
+Un essere senz'anima?
+Ah! Ah! Ah! Ti
+ucciderò lo stesso!
+
+[MURGAN.INS 3]
+Sono l'unico discepolo
+di Astaroth!
+
+[MURGAN.INS 4]
+Farai bella figura
+tra le nostre
+anime dannate!
+
+[MURGAN.INS 5]
+L'Inferno ti aspetta...
+Dio minore!
+
+[MURGAN.INS 6]
+Un'altra anima per
+la gloria del padrone...
+
+[MURGAN.INS 7]
+È l'ora della vendetta!
+Il padrone ti
+riavrà indietro!
+
+[MURGAN.INS 8]
+Fammi passare,
+vichingo pidocchioso!
+
+[MURGAN.INS 9]
+Verrai all'Inferno
+con me!
+
+[MURGAN.INS 10]
+Non crederai davvero
+di potermi far
+provare dolore?
+
+[MURGAN.INS 11]
+Potrebbe essere un
+incontro interessante...
+
+[MURGAN.INS 12]
+Il padrone sa che
+sei un impostore!
+
+# ---------------------------------------------------------------- PAIN
+# Pain parla per titoli di canzoni metal (Metallica, Black Sabbath, Carcass...)
+[PAIN.INS 0]
+Non puoi essere il re
+del mondo!
+
+[PAIN.INS 1]
+Lo sapevi?
+Mi chiamano
+Dr. Feelgood...
+
+[PAIN.INS 2]
+Taci!
+Essere subumano!
+
+[PAIN.INS 3]
+Pronto per un
+sabba nero?
+Black Sabbath!
+
+[PAIN.INS 4]
+Perché ti ricordo
+come una band?
+
+[PAIN.INS 5]
+Dibattiti nella
+tua rovina...
+
+[PAIN.INS 6]
+Sarai sepolto
+dentro una carcassa...
+in cerca di un'anima.
+
+[PAIN.INS 7]
+Segui il Dio
+che ha fallito!
+
+[PAIN.INS 8]
+Vedo... la paura
+nei tuoi occhi!
+
+[PAIN.INS 9]
+Inciso sulla tua pietra,
+il tuo corpo giace
+ma tu vaghi ancora...
+
+[PAIN.INS 10]
+Sono la tua vita,
+triste ma vero!
+
+[PAIN.INS 11]
+La Terra diventerà
+il mio trono...
+
+[PAIN.INS 12]
+Ho una certa fame.
+AH... ed ecco
+la cena!
+
+# ---------------------------------------------------------------- PAINBRINGER
+[PAINB.INS 0]
+Dio Esterno, eh? Farò
+uscire anche le tue
+viscere... all'esterno!
+
+[PAINB.INS 1]
+Ti schiaccerò,
+latta vuota!
+
+[PAINB.INS 2]
+Il tuo codice IA
+vale quanto un umano...
+
+[PAINB.INS 3]
+Non c'è demone
+che ti salvi
+dalla mia furia!
+
+[PAINB.INS 4]
+Un serial killer?
+Ti manca l'hardware!
+
+[PAINB.INS 5]
+Nessun Dio mi ha creato...
+nessun Dio mi ucciderà!
+
+[PAINB.INS 6]
+Il Jeet Kune Do
+non regge il confronto
+coi chip neurali!
+
+[PAINB.INS 7]
+Le tue ali saranno
+il mio trofeo!
+
+[PAINB.INS 8]
+Un vichingo...
+Non hai niente da
+insegnarmi sulla lotta.
+
+[PAINB.INS 9]
+Le tue arti magiche
+non ti aiuteranno!
+
+[PAINB.INS 10]
+Sono un robot,
+non sento dolore...
+
+[PAINB.INS 11]
+Tu, mucchio d'ossa...
+
+[PAINB.INS 12]
+Sei solo un clone,
+l'originale sono io!
+
+# ---------------------------------------------------------------- PANTERA
+[PANT.INS 0]
+E se tagliassi quei
+brutti tentacoli?
+
+[PANT.INS 1]
+Che gusto c'è a
+uccidere qualcosa
+che non sanguina?
+
+[PANT.INS 2]
+Non ho mai ucciso
+una macchina...
+
+[PANT.INS 3]
+Belle corna!
+Staranno bene
+sopra il mio camino!
+
+[PANT.INS 4]
+Uccidere me stessa?
+Che emozioneeee!
+
+[PANT.INS 5]
+Ho già visto un muso
+come il tuo...
+In un museo!
+
+[PANT.INS 6]
+Le arti marziali sono
+belle, ma meno letali
+delle lame!
+
+[PANT.INS 7]
+Non voglio diventare
+come te! Preferisco
+ridurre gli altri così...
+
+[PANT.INS 8]
+Non picchieresti
+una donna, vero?
+
+[PANT.INS 9]
+Riuscirai a fermare
+le mie lame?
+
+[PANT.INS 10]
+Chi sentirà più dolore?
+
+[PANT.INS 11]
+Ti sento così vicina
+a me... ma io voglio
+tornare in vita!
+
+[PANT.INS 12]
+Sarà strano, ma
+è proprio quello
+che stavo pensando!
+
+# ---------------------------------------------------------------- URIEL
+[URIEL.INS 0]
+Ti esorcizzerò,
+demone!
+
+[URIEL.INS 1]
+Ti punirò...
+eretico!
+
+[URIEL.INS 2]
+La tua carriera di
+assassina finisce qui!
+
+[URIEL.INS 3]
+Nessuna gabbia può
+fermare il potere sacro!
+
+[URIEL.INS 4]
+Gli umani possono
+sbagliare molto...
+ma tu hai esagerato!
+
+[URIEL.INS 5]
+C'è un solo Dio!
+
+[URIEL.INS 6]
+Riposa in pace, anima!
+Non seguire l'orgoglio!
+
+[URIEL.INS 7]
+Pentiti peccatore,
+pentiti!
+
+[URIEL.INS 8]
+Vieni con me.
+Credi in un Dio
+che non ti rispetta.
+
+[URIEL.INS 9]
+Non meriti
+il Paradiso.
+VAI ALL'INFERNO!
+
+[URIEL.INS 10]
+Sei malvagio e...
+ti odio.
+
+[URIEL.INS 11]
+Il mio Dio non
+approva tutto questo...
+
+[URIEL.INS 12]
+Le parole non ti
+salveranno dalla mia ira!
+
+# ---------------------------------------------------------------- WOLFRICH
+[WOLF.INS 0]
+Tu devi essere
+il mostro marino...
+
+[WOLF.INS 1]
+Non ho pietà per nessuno.
+
+[WOLF.INS 2]
+Che razza di
+attrezzo sei?
+
+[WOLF.INS 3]
+Loki sembra un santo
+in confronto a te!
+
+[WOLF.INS 4]
+Ehi donna,
+piacere di conoscerti...
+
+[WOLF.INS 5]
+Un cane, qui?
+
+[WOLF.INS 6]
+Hai mal di pancia?
+
+[WOLF.INS 7]
+Sparisci,
+stupido uccello!
+
+[WOLF.INS 8]
+Che razza di
+scherzo è questo?
+
+[WOLF.INS 9]
+È l'ora della giustizia!
+
+[WOLF.INS 10]
+Che essere sanguinario!
+
+[WOLF.INS 11]
+Uno scheletro che
+cammina... Strano!
+
+[WOLF.INS 12]
+Non capisco
+chi tu sia,
+ma non m'importa...
+
+# ---------------------------------------------------------------- XENOBIUS
+[XENO.INS 0]
+Potrei mettere
+la tua testa sul trono
+come trofeo!
+
+[XENO.INS 1]
+Tu...
+dammi ciò che voglio
+e vai all'Inferno!
+
+[XENO.INS 2]
+Bel giocattolo!
+Una lattina che cammina...
+
+[XENO.INS 3]
+Sei venuto a
+portare Maelstrom
+all'Inferno?
+
+[XENO.INS 4]
+Sarai il mio passatempo...
+
+[XENO.INS 5]
+Naaah,
+non mi serve
+un muso da cane...
+
+[XENO.INS 6]
+Pronto a riposare in pace?
+
+[XENO.INS 7]
+Le tue ali sopra
+un camino...
+ottima idea!
+
+[XENO.INS 8]
+Ci rivediamo.
+Ma questa è
+l'ultima volta...
+
+[XENO.INS 9]
+Una stupida
+immagine speculare...
+
+[XENO.INS 10]
+Cos'è?
+Un budino andato a male?
+
+[XENO.INS 11]
+Inizia l'ultimo atto...
+silenzio, prego.
+
+[XENO.INS 12]
+Non c'è posto per
+tutti e due... l'universo
+sarà mio!
+
+# ---------------------------------------------------------------- SCHEDE
+[SCHEDE.INS 0]
+PAINBRINGER - Robot
+Un robot costruito dall'esercito
+USA per addestrare i corpi
+speciali al combattimento
+corpo a corpo. Programmato con
+le mosse dei più grandi maestri
+di arti marziali, è considerato
+il miglior lottatore
+mai esistito.
+
+[SCHEDE.INS 1]
+Il primo modello
+di questo droide, il Wardroid
+001, impazzì e uccise
+molti dei soldati
+che addestrava.
+
+[SCHEDE.INS 2]
+Poi si ribattezzò
+Painbringer 001 e cercò
+di arruolare altri robot,
+ma il piccolo esercito che
+riuscì a radunare fu
+subito disattivato dai
+corpi speciali.
+
+[SCHEDE.INS 3]
+Partecipa al torneo per battere
+Jan Fun, forse il più grande
+maestro di arti marziali della
+storia, e dimostrare che la
+macchina è superiore all'uomo.
+
+[SCHEDE.INS 4]
+JAN FUN - Maestro di arti marziali
+Nato in Cina, da giovane andò
+negli USA e aprì un Dojo
+di Kung Fu (scuola di lotta).
+
+[SCHEDE.INS 5]
+Creò uno stile di combattimento
+molto particolare, senza
+posizioni fisse, che sconvolse
+il mondo delle arti marziali.
+
+[SCHEDE.INS 6]
+Morì nel 1973 in circostanze
+misteriose. Partecipa
+al torneo nella speranza
+di poter riabbracciare
+la sua famiglia.
+
+[SCHEDE.INS 7]
+SIR MAELSTROM - Cavaliere
+Visse tra il 1200 e il 1400
+in Valacchia; rinnegò il
+Cristianesimo e si convertì
+al culto del Necronomicon.
+
+[SCHEDE.INS 8]
+I racconti su di lui sono
+spesso mescolati alla leggenda:
+pare sia stato uno degli
+assassini più crudeli e
+sanguinari mai esistiti.
+
+[SCHEDE.INS 9]
+Molte cronache dicono che
+divenne quasi inumano per
+forza e crudeltà: nel 1357
+massacrò il suo stesso esercito,
+convinto di non aver più
+bisogno dell'aiuto dei
+mortali. I Turchi lo fermarono
+nel 1462, quando invasero
+Costantinopoli.
+
+[SCHEDE.INS 10]
+Molti credono che i Turchi
+siano riusciti a battere
+Sir Maelstrom perché anche
+loro conoscevano il Necronomicon.
+Partecipa al torneo per uccidere
+Chtulhu e diventare un Dio.
+
+[SCHEDE.INS 11]
+CHTULHU - Grande Antico
+Giunse sulla Terra da un'altra
+dimensione prima che nascesse
+la civiltà di Atlantide; fu
+adorato in tutta la Pangea fino
+alla caduta di Atlantide.
+
+[SCHEDE.INS 12]
+La sua leggenda è ancora viva:
+è celebrato e adorato da sette
+segrete che lavorano per
+la distruzione del nostro mondo.
+
+[SCHEDE.INS 13]
+Partecipa al torneo per tornare
+nella nostra dimensione e,
+stavolta, distruggerla.
+
+[SCHEDE.INS 14]
+MURGAN - Succube di Astaroth
+Guardiano della porta
+dell'Inferno, concedeva la fuga
+a chi lo sfidava e vinceva,
+ma lo sconfiggeva sempre con
+trucchi sporchi e crudeli.
+
+[SCHEDE.INS 15]
+Fu cacciato dall'Inferno e morì
+combattendo contro l'angelo Uriel.
+
+[SCHEDE.INS 16]
+Partecipa al torneo per
+vendicarsi e riconquistare
+la fiducia di Astaroth.
+
+[SCHEDE.INS 17]
+URIEL - Angelo rinnegato
+Fu cacciata dal Paradiso
+dall'ira di Dio con Lucifero
+e altri angeli ribelli.
+
+[SCHEDE.INS 18]
+Rifiutò di aiutare a costruire
+l'Inferno e fu relegata
+nel suo angolo più buio.
+
+[SCHEDE.INS 19]
+Combatté Murgan per fuggire
+dall'Inferno, e vagò
+senza meta cercando redenzione.
+Partecipa al torneo per ottenere
+il perdono e combattere il male.
+
+[SCHEDE.INS 20]
+PANTERA - Ex rock star
+Ebbe una carriera brillante nel
+mondo della musica house, ma
+fama e ricchezza improvvise le
+portarono problemi: divenne
+dipendente da droghe pesanti.
+
+[SCHEDE.INS 21]
+Sviluppò una grave forma di
+schizofrenia che la trasformò
+in una serial killer,
+chiamata Pantera, che uccideva
+a ritmo di musica Techno.
+
+[SCHEDE.INS 22]
+Fu uccisa dalla polizia in un
+locale dopo aver ammazzato 15
+innocenti mentre ballava.
+
+[SCHEDE.INS 23]
+Partecipa al torneo
+per uccidere ancora.
+
+[SCHEDE.INS 24]
+ANUBI - Dio egizio
+Il Dio egizio dei morti dalla
+testa di sciacallo; morì
+quando il suo culto scomparve.
+
+[SCHEDE.INS 25]
+Nel momento in cui divenne Dio,
+sfidò la Morte.
+Partecipa al torneo per
+riunire di nuovo il suo culto.
+
+[SCHEDE.INS 26]
+WOLFRICH - Vichingo
+Guerriero generoso, Odino gli
+affidò uno scrigno magico
+da custodire, nascondendone
+i segreti agli occhi dei mortali.
+
+[SCHEDE.INS 27]
+Molti stregoni cercarono di
+impadronirsene sperando di
+ottenere un potere divino, ma
+furono uccisi brutalmente.
+
+[SCHEDE.INS 28]
+Wolfrich morì in una notte
+d'inverno, avvelenato e derubato
+da un giovane mago, Xenobius.
+Il contenuto dello scrigno
+finì così in mani umane.
+
+[SCHEDE.INS 29]
+Partecipa al torneo per vendicarsi
+e riavere la fiducia di Odino.
+
+[SCHEDE.INS 30]
+XENOBIUS - Mago
+Mago e alchimista, dedicò la
+vita allo studio delle arti magiche.
+
+[SCHEDE.INS 31]
+Con inganni e stregonerie uccise e rubò
+artefatti magici. Tentò perfino
+di varcare la soglia di Midgard
+ed entrare in Asgard, casa degli Dei.
+
+[SCHEDE.INS 32]
+Rubò lo scrigno magico di Odino,
+che gli diede poteri
+soprannaturali. Ma quei poteri
+erano fatti per gli Dei, non
+per gli uomini: troppo forti
+per lui, lo fecero invecchiare
+e morire a soli 22 anni.
+
+[SCHEDE.INS 33]
+Non realizzò mai il suo sogno
+di diventare immortale.
+Partecipa al torneo per battere
+Sir Maelstrom e scoprire
+il segreto del Necronomicon.
+
+[SCHEDE.INS 34]
+PAIN - Elementale del Dolore
+Tortura le anime dannate
+infliggendo sofferenze orribili.
+Fu creato dalla Morte come
+suo schiavo e compagno.
+
+[SCHEDE.INS 35]
+La Morte si annoia senza un po'
+di dolore fisico nella sua vita
+(è masochista!) e Pain le
+fornisce di continuo artrite,
+reumatismi e molti altri
+malanni.
+
+[SCHEDE.INS 36]
+Siccome Pain la diverte,
+la Morte gli ha permesso di
+partecipare al torneo.
+
+[SCHEDE.INS 37]
+DEATH - La Morte, boss finale
+Imparziale, indifferente e spietata.
+Miete anime pure e impure, Dei
+e mondi con instancabile diligenza.
+
+[SCHEDE.INS 38]
+Stanca della monotonia del
+mietere senza sosta, ha
+organizzato il torneo per
+divertirsi. E si è scelta
+come uno dei lottatori.
+
+# ---------------------------------------------------------------- FINALI
+# Raccontati dalla Morte, dopo la vittoria di ciascun personaggio.
+[FINAL.INS 0]
+Qualcuno credeva che Chtulhu
+fosse ancora vivo e continuava
+ad adorarlo. La cosa non mi
+piaceva - che farei se la Terra
+venisse distrutta? - così ho
+pensato che ci fosse un modo
+migliore per festeggiare
+un Dio Esterno.
+
+[FINAL.INS 1]
+Credo sia una punizione
+peggiore dell'essere vivo...
+
+[FINAL.INS 2]
+Come si riduce un robot a una
+lavatrice? Forse è uno di quei
+misteri che non verranno
+mai risolti...
+
+[FINAL.INS 3]
+Vuoi sapere cosa succede dopo?
+Sicuro? Proprio sicuro?
+Davvero davvero? Allora compra
+il seguito! Altrimenti,
+prova a immaginarlo...
+
+[FINAL.INS 4]
+Dopo l'ultima orribile
+esperienza, non ha avuto la
+forza di sopportare di nuovo
+la vita e si è uccisa.
+Se organizzassi un altro
+torneo potrei risvegliarla
+ancora...
+
+[FINAL.INS 5]
+Probabilmente non ha ancora
+capito cosa è successo...
+ma ora è più felice
+di prima.
+
+[FINAL.INS 6]
+Tutti credono che Jan Fun sia
+morto. Lo era, ma ora vive di
+nuovo, felice e sereno, con la
+sua famiglia. È un uomo per cui
+ho molto rispetto... e sono
+davvero curioso di conoscere
+suo figlio.
+
+[FINAL.INS 7]
+Appena giunta in Paradiso, Dio
+ordinò a Uriel di scendere
+all'Inferno e uccidere il nuovo
+guardiano delle sue porte. Fu
+la prima mossa che avrebbe dato
+inizio alla battaglia finale...
+
+[FINAL.INS 8]
+Il Valhalla, il suo Paradiso.
+Ora può riposare in pace...
+ma per quanto? Se Odino
+vorrà, potremmo rivederlo
+nel seguito...
+
+[FINAL.INS 9]
+Nel prossimo secolo la Terra
+morirà, e la razza umana con
+lei. Ne sopravvivrà uno solo,
+Xenobius: re di un mondo che
+non esiste. Ha ottenuto
+l'immortalità, ma ora
+non serve a niente...
+
+[FINAL.INS 10]
+Credo sia ora di cambiare
+schiavo. Pain è sceso nel
+mondo dei mortali ed è apparso
+in casa di un grande pittore
+svizzero, che gli ha procurato
+una parte in una famosa
+trilogia di film. Ora ha fama
+e ricchezza. Vive alle Hawaii
+in un bell'appartamento con
+piscina, una Ferrari e due
+bionde... Che fortuna!
+
+# ---------------------------------------------------------------- TRUCCHI
+# I codici vanno digitati così come sono: non tradurli.
+# Le maiuscole "sbagliate" sono un messaggio nascosto, come nell'originale
+# (FALSE CHEAT / NAAH YOU CAN'T BE SO DULL): qui FALSO TRUCCO e NON CASCARCI.
+[FLACK.INS 0]
+Reggi un Pray for Death più
+veloce? Se sì, vai dove i nomi
+camminano e prega così...
+
+        SENDMEFASTER
+
+[FLACK.INS 1]
+Spero tu non soffra di
+reumatismi, o questo trucco
+sarà molto faticoso...
+
+        BLOOBABLOOBA
+
+[FLACK.INS 2]
+Che lista di nomi notevole!
+Cosa succederebbe se ti dicessi
+
+        MEETTHEGUYS
+
+[FLACK.INS 3]
+La pausa non sarà più la stessa
+se puoi giocare...
+
+        YEOLDEGAME
+
+[FLACK.INS 4]
+Questo è tutto, gente!
+
+    TOONSOUND
+
+[FLACK.INS 5]
+Fai Apparire dieci nuovi Lottatori e
+dieci Scenari: vai Ora nei Titoli di
+coda e scRivi Una Cosa Così, Ok?
+
+  YZARCSAW3H3LPM1SSAWRA3YAF0S
+  S3LN1SN01TATSKR0WTU0HT1WSDN
+  HTNAMUH3LTT1LASAW3R3HT3M1TA
+  N0PU3CN0
+
+[FLACK.INS 6]
+uN trucco sOrpreNdente! sCrivi nei
+titoli di coda, primA che lo Scorrere
+Chiuda l'Albo dei Ricordi. Ci Insisti?
+
+MAMMASPAGHETTIPIZZAMANDOLINO
+...e sentirai un brano 'Napoli'
+nascosto, e i personaggi
+balleranno la "tarantella".
+
+[FLACK.INS 7]
+Pray For Death portatile?
+Mmh... forse questo...
+
+   NEEDNOBATTERIES
+
+# ---------------------------------------------------------------- MOSSE
+# Suggerimenti: Avanti/Indietro/Giù, Pugno 1/2 (veloce/forte), Calcio 1/2.
+[FLICK.INS 0]
+Il Calcio del Tuono si fa con...
+Avanti, Indietro, Avanti, Calcio 1
+
+[FLICK.INS 1]
+Hai mai provato il Calcio Sismico?
+Avanti, Giù, Avanti, Calcio 2
+
+[FLICK.INS 2]
+La Scioccante Morte Elettrica è...
+Avanti, Giù, Indietro, Calcio 1
+
+[FLICK.INS 3]
+Prova questo per il K.O. Totale
+Indietro, Avanti, Indietro,
+Avanti, Calcio 2
+
+[FLICK.INS 4]
+Painbringer comanda!
+Giù, Giù, Giù,
+Calcio 1, Calcio 1, Calcio 1
+
+[FLICK.INS 5]
+Ecco come SCARICARE i nemici!
+Giù, Giù, Pugno 1,
+Pugno 2, Calcio 1, Calcio 2
+
+[FLICK.INS 6]
+La Piramidale Trottola Piramidale!
+Avanti, Giù, Indietro, Pugno 1
+
+[FLICK.INS 7]
+Dove il Nilo si divide...
+Avanti, Giù, Avanti, Calcio 2
+
+[FLICK.INS 8]
+Che bella Piramide Nera!
+Giù, Avanti, Giù,
+Avanti, Pugno 2
+
+[FLICK.INS 9]
+Sepolto Vivo!
+Giù, Avanti, Giù,
+Avanti, Calcio 2
+
+[FLICK.INS 10]
+Evoca Ra con questa...
+Indietro, Avanti, Calcio 1,
+Calcio 2, Calcio 1, Calcio 2
+
+[FLICK.INS 11]
+Occhio alla testa... morte dall'alto!
+Indietro, Avanti, Pugno 1,
+Pugno 2, Pugno 1, Pugno 2
+
+[FLICK.INS 12]
+Stordire senza toccare?
+Indietro, Giù, Avanti, Pugno 2
+
+[FLICK.INS 13]
+Sono il Dio invisibile.
+Ora prova le tue mosse!
+Giù, Avanti, Giù, Calcio 2
+
+[FLICK.INS 14]
+Attento ai vermi, mordono!
+Avanti, Giù, Indietro, Pugno 2
+
+[FLICK.INS 15]
+Dei Esterni... Guai Interni!
+Indietro, Giù, Avanti, Calcio 2
+
+[FLICK.INS 16]
+Mmh... C'è puzza di pesce!
+Indietro, Avanti, Indietro,
+Avanti, Pugno 1, Calcio 1
+
+[FLICK.INS 17]
+Sì, sei più carino...
+coi tentacoli
+Indietro, Avanti, Indietro,
+Avanti, Pugno 2, Calcio 2
+
+[FLICK.INS 18]
+Uno, Due e Tre... Draghetti
+Avanti, Giù, Giù, Avanti, Calcio 2
+
+[FLICK.INS 19]
+Il mio pugno sta per esplodere!
+Indietro, Avanti, Pugno 2
+
+[FLICK.INS 20]
+Vuoi sentire il Ruggito della Tigre?
+Indietro, Avanti, Indietro,
+Avanti, Calcio 2
+
+[FLICK.INS 21]
+Soffio del Drago?... non è un GdR!
+Avanti, Indietro, Pugno 2,
+Pugno 2, Pugno 2
+
+[FLICK.INS 22]
+Cinque Dita di Violenza!
+Avanti, Indietro, Calcio 1,
+Calcio 1, Calcio 2, Calcio 2
+
+[FLICK.INS 23]
+Elefantiasi del Piede... Cosa?!?
+Pugno 2, Pugno 2, Pugno 2,
+Pugno 2, Pugno 2, Pugno 2
+
+[FLICK.INS 24]
+Mi sento Elettrizzato!
+Giù, Indietro, Pugno 1, Pugno 1
+
+[FLICK.INS 25]
+I Pugni Fantasma fanno male!
+Indietro, Avanti, Indietro, Pugno 2
+
+[FLICK.INS 26]
+Prova questa, Cavaliere Infernale...
+Giù, Avanti, Giù,
+Indietro, Pugno 1
+
+[FLICK.INS 27]
+Il prologo del NECRONOMICON!
+Giù, Giù, Avanti,
+Indietro, Pugno 2
+
+[FLICK.INS 28]
+Questo fantasma, amico mio...
+sta per UCCIDERTI!!!
+Avanti, Indietro, Calcio 1,
+Calcio 1, Calcio 2, Calcio 2
+
+[FLICK.INS 29]
+La sua testa tra le mani...
+La tua anima dentro di lui!
+Pugno 2, Pugno 2, Pugno 2,
+Pugno 2, Pugno 2, Pugno 2
+
+[FLICK.INS 30]
+Ecco lo Spirito Vichingo!
+Indietro, Giù, Avanti, Pugno 1
+
+[FLICK.INS 31]
+Quei Vichinghi e le loro
+Scivolate...
+Avanti, Giù, Indietro, Calcio 1
+
+[FLICK.INS 32]
+Quando Odino si innervosisce...
+nessuno è contento!
+Avanti, Giù, Indietro, Pugno 2
+
+[FLICK.INS 33]
+Affronta la Vendetta di Asgard!
+Giù, Avanti, Giù, Indietro, Calcio 2
+
+[FLICK.INS 34]
+I Vichinghi non sono spiritosi...
+Indietro, Avanti, Calcio 1,
+Calcio 1, Calcio 2, Calcio 2
+
+[FLICK.INS 35]
+Giocare coi martelli è pericoloso...
+Pugno 1, Pugno 2,
+Calcio 1, Calcio 2,
+Pugno 1, Pugno 2
+
+[FLICK.INS 36]
+Lo Spirito di Gabriele!
+Giù, Giù, Avanti,
+Indietro, Pugno 1
+
+[FLICK.INS 37]
+Anche gli Angeli tirano calci!
+Indietro, Avanti,
+Indietro, Calcio 2
+
+[FLOCK.INS 0]
+Ira di Dio? Troppo tardi per pentirsi!
+Giù, Avanti, Giù, Calcio 2
+
+[FLOCK.INS 1]
+A R M A G E D D O N! Che parolona!
+Indietro, Giù, Indietro,
+Calcio 2, Calcio 2
+
+[FLOCK.INS 2]
+L'hai fatta arrabbiare!
+Ora parla con GABRIELE!
+Indietro, Avanti, Indietro,
+Avanti, Pugno 2, Pugno 2
+
+[FLOCK.INS 3]
+Quel Reggiseno Angelico "tm"
+dev'essere scomodissimo!
+Calcio 1, Calcio 1,
+Pugno 1, Pugno 1,
+Pugno 2, Calcio 2
+
+[FLOCK.INS 4]
+Vuoi farmi GIRARE
+come una trottola?
+Avanti, Giù, Avanti, Calcio 2
+
+[FLOCK.INS 5]
+Scivolata della Traditrice...
+Giù, Giù, Avanti, Calcio 1
+
+[FLOCK.INS 6]
+Miaoo... Artigli Affilati!
+Indietro, Avanti, Pugno 1
+
+[FLOCK.INS 7]
+Non c'è amore in un Cuore Killer!
+Indietro, Giù, Avanti, Calcio 1
+
+[FLOCK.INS 8]
+Il Bagno di Sangue fa male!
+Giù, Giù, Indietro,
+Avanti, Calcio 2
+
+[FLOCK.INS 9]
+Ti faccio a pezzi!
+Avanti, Giù, Indietro,
+Pugno 2, Pugno 2, Pugno 2
+
+[FLOCK.INS 10]
+La Musika Uccide!!!
+Avanti, Giù, Indietro,
+Calcio 1, Calcio 1, Calcio 1
+
+[FLOCK.INS 11]
+Il colpo dall'Inferno...
+Indietro, Giù, Avanti, Pugno 2
+
+[FLOCK.INS 12]
+Che pugno grosso Grosso GROSSO!!!
+Avanti, Giù, Avanti, Pugno 2
+
+[FLOCK.INS 13]
+Lucifero maledirà la tua anima!
+Indietro, Giù, Avanti, Calcio 1
+
+[FLOCK.INS 14]
+La Vendetta di Satana? Che mossa!
+Giù, Indietro, Giù, Avanti, Pugno 1
+
+[FLOCK.INS 15]
+Arrivano i Demoni Maggiori...
+Avanti, Giù, Indietro,
+Pugno 1, Pugno 1, Pugno 1
+
+[FLOCK.INS 16]
+Mmh... Groucho?!? ...dall'Inferno?!?
+Pugno 1, Pugno 1, Pugno 1,
+Pugno 2, Pugno 2, Pugno 2
+
+[FLOCK.INS 17]
+Odino ha perso la Chiave, prova con...
+Indietro, Avanti, Indietro, Calcio 2
+
+[FLOCK.INS 18]
+Ascensione Magica...
+Terzo piano, prego!
+Avanti, Giù, Avanti, Pugno 2
+
+[FLOCK.INS 19]
+Calcio Ingannevole per Ingannatori!
+Indietro, Avanti, Indietro,
+Avanti, Calcio 1
+
+[FLOCK.INS 20]
+Proiezione Magica... Biglietti, prego!
+Giù, Giù, Indietro,
+Avanti, Pugno 2
+
+[FLOCK.INS 21]
+Strike Eterno?
+Giochiamo a bowling?
+Giù, Giù, Indietro,
+Avanti, Calcio 2
+
+[FLOCK.INS 22]
+Con questa un mago può
+punire i mortali!!!
+Calcio 2, Calcio 1,
+Pugno 2, Pugno 1,
+Pugno 1, Pugno 1
+
+[FLOCK.INS 23]
+Il Trucco Magico del
+coniglio nel cilindro!
+Giù, Avanti, Giù, Avanti,
+Calcio 1, Calcio 1
+
+[FLOCK.INS 24]
+Senti il DOLORE!
+Avanti, Indietro, Avanti,
+Pugno 1, Pugno 2
+
+[FLOCK.INS 25]
+Mossa dell'Agonia!
+Questo gioco è proprio crudele!
+Indietro, Giù, Avanti, Calcio 1
+
+[FLOCK.INS 26]
+Soffrire vuol dire provare dolore,
+non lo sapevi?
+Avanti, Giù, Indietro, Pugno 2
+
+[FLOCK.INS 27]
+Lenta Agonia!
+(Per Gente Alta, Bianca e Affilata!)
+Avanti, Giù, Avanti,
+Indietro, Pugno 1
+
+[FLOCK.INS 28]
+La Distanza della Morte?
+Datemi un Righello!!!
+Giù, Avanti, Indietro, Calcio 2
+
+[FLOCK.INS 29]
+Dolore eterno...
+divertimento eterno per elementali.
+Indietro, Avanti, Indietro, Calcio 1
+
+[FLOCK.INS 30]
+Infrangere le regole!
+Poveri e Ignoranti mortali!
+Avanti, Giù, Avanti, Pugno 2
+
+[FLOCK.INS 31]
+Morte Rock'n Roll!
+Indietro, Giù, Avanti, Pugno 2
+
+[FLOCK.INS 32]
+Scivolare è come fumare... letale!
+Giù, Indietro, Avanti, Pugno 1
+
+[FLOCK.INS 33]
+Il Fumo Uccide!
+Avanti, Giù, Indietro, Pugno 2
+
+[FLOCK.INS 34]
+Scotty... teletrasportaci!
+Avanti, Giù, Indietro, Pugno 1
+
+[FLOCK.INS 35]
+La Cripta Dannata è una vera spina...
+Avanti, Giù, Indietro, Calcio 2
+
+[FLOCK.INS 36]
+Vermi della Terra? Vai a pescare?
+Giù, Giù, Avanti, Pugno 1
+
+[FLOCK.INS 37]
+La Falce Finale!
+Indietro, Giù, Avanti, Calcio 2
+
+[FLOCK.INS 38]
+Ehi! Sparisci! BREAK!
+La Morte ti dice di smetterla!
+Avanti, Indietro, Avanti, Calcio 1
