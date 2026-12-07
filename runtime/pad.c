@@ -263,9 +263,31 @@ static int pad_player(int i)
     return v - 1;
 }
 
+/* A player's key that is also one of the game's own keys (P pauses, Esc quits,
+ * Enter confirms) can't be used to play: the game reacts to it whoever presses
+ * it. Such keys (they come from OPTIONS, saved in KEY.MAP) are moved to free
+ * scan codes that no keyboard has, so the pads still play them and the game
+ * doesn't pause; on the keyboard that key must be chosen again in OPTIONS. */
+static void fix_key_conflicts(void)
+{
+    static const char *const what[8] = { "up", "down", "left", "right", "attack 1", "attack 2", "attack 3", "attack 4" };
+    for (int p = 0; p < 2; p++)
+        for (int k = 0; k < 8; k++) {
+            uint32_t a = A(key_scan[p]) + 2 * k;
+            int sc = RD16(a);
+            if (sc != 0x19 && sc != 0x01 && sc != 0x1c) continue;
+            int free_sc = 0x60 + p * 8 + k;   /* not on any keyboard */
+            WR16(a, (uint16_t)free_sc);
+            fprintf(stderr, "keys: player %d %s was %s, a key the game also uses (%s): moved to a free code; "
+                    "on the keyboard choose another key in OPTIONS\n", p + 1, what[k],
+                    sc == 0x19 ? "P" : sc == 0x01 ? "Esc" : "Enter", sc == 0x19 ? "pause" : sc == 0x01 ? "quit" : "confirm");
+        }
+}
+
 void pad_update(void)
 {
     uint64_t now = plat_ticks_us();
+    fix_key_conflicts();
     int want[2][12] = { { 0 } }, used[2] = { 0, 0 };
     if (!menu_open) for (int i = 0; i < MAXPADS; i++) {
         SDL_GameController *c = pads[i];
