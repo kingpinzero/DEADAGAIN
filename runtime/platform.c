@@ -111,6 +111,9 @@ static void script_step(void)
         else if (c == 0xfb) { snprintf(p, sizeof p, "win_%03d.bmp", script_i); present_now(1); if (use_gl) gl_screenshot(p); }
         else if (c == 0xfa) { if (!headless) menu_toggle(); }
         else if (c >= 0xf0 && c <= 0xf3) { extern void pad_test_move(int); pad_test_move(c - 0xf0); }
+        else if (c == 0xf7) {   /* where the game is (trace builds) */
+            void rt_where(void); rt_where();
+        }
         else if (c == 0xf8) {   /* data segment snapshot, for finding variables */
             snprintf(p, sizeof p, "mem_%03d.bin", script_i);
             FILE *f = fopen(p, "wb"); if (f) { fwrite(MEM + A(0x80000), 1, 0x40000, f); fclose(f); }

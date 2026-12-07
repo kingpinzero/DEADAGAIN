@@ -89,6 +89,11 @@ void cheats_apply(void)
     }
     last = *c;
     was_fight = fight;
+    /* diagnostics in pfd-log.txt: the game's pause */
+    static uint8_t pause_was;
+    uint8_t ps = MEM[A(0x91d11)];
+    if ((ps == 3) != (pause_was == 3)) fprintf(stderr, "game: %s (last key %02x, t=%u)\n", ps == 3 ? "paused" : "pause over", RD16(A(0x91e12)), (unsigned)SDL_GetTicks());
+    pause_was = ps;
 }
 
 /* the select screen's two hidden cells: Pain (GREATWHITEGUY, bit 1) and

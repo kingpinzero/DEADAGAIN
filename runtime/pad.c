@@ -51,6 +51,8 @@ static void send(int p, int k, int down)
 {
     int sc = scancode_of(p, k);
     if (!sc) return;
+    static int logged;   /* diagnostics in pfd-log.txt: what the pads send */
+    if (logged < 3000) { logged++; fprintf(stderr, "pad: player %d key %d scancode %02x %s (t=%u)\n", p + 1, k, sc, down ? "down" : "up", (unsigned)SDL_GetTicks()); }
     kbd_push((uint8_t)(sc | (down ? 0 : 0x80)));
 }
 

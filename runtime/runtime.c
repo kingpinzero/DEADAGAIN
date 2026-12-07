@@ -48,6 +48,15 @@ void diff_check(void)
 }
 void fn_log_print(uint32_t a) { fprintf(stderr, "> %05x esp=%08x eax=%08x edx=%08x\n", a, ESP, EAX, EDX); }
 #endif
+void rt_dump_trace(void);
+void rt_where(void)
+{
+    fprintf(stderr, "where: IF=%d\n", IFLAG);
+#ifdef PFD_FNTRACE
+    fprintf(stderr, "call stack:"); for (int i = 0; i < shadow_top && i < 64; i++) fprintf(stderr, " %05x", shadow[i] - RELOC); fprintf(stderr, "\n");
+#endif
+    rt_dump_trace();
+}
 void rt_dump_trace(void)
 {
 #ifdef PFD_FNTRACE
@@ -256,6 +265,7 @@ static void deliver(int vec)
     R = saved; FL = fl; DF = df;
 }
 
+static uint64_t off_since; static int told;
 void rt_service(void)
 {
     rt_pending = 0;
@@ -263,7 +273,20 @@ void rt_service(void)
     uint64_t now = plat_ticks_us();
     if (now >= next_pump_us) { plat_pump(); next_pump_us = now + 4000; }
     if (now >= next_frame_us) { video_present(); cd_tick(now); next_frame_us = now + 14286; }
-    if (!IFLAG) { rt_pending = 1; return; }
+    if (!IFLAG) {
+        /* diagnostics: the game waiting with interrupts off */
+        if (!off_since) off_since = now;
+        else if (now - off_since > 2000000 && !told) {
+            told = 1;
+            fprintf(stderr, "warning: interrupts off for 2 s\n");
+#ifdef PFD_FNTRACE
+            fprintf(stderr, "call stack:"); for (int i = 0; i < shadow_top && i < 64; i++) fprintf(stderr, " %05x", shadow[i] - RELOC); fprintf(stderr, "\n");
+#endif
+            rt_dump_trace();
+        }
+        rt_pending = 1; return;
+    }
+    off_since = 0;
     /* timer: PIT input clock 1193182 Hz */
     uint64_t period = (uint64_t)pit_divisor * 1000000ull / 1193182ull;
     if (period < 200) period = 200;
