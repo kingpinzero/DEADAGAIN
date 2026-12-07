@@ -6,7 +6,7 @@
 settings_t cfg = {
     .fullscreen = 0, .aspect = 0, .filter = 1, .scanline = 50, .curvature = 30,
     .mask = 1, .glow = 1, .vignette = 1, .vsync = 1,
-    .widescreen = 0, .xbr = 1, .hd = 0, .music = 100, .sound = 100, .classic = 0, .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 11, .move_r2 = 12,
+    .widescreen = 0, .xbr = 1, .hd = 0, .music = 100, .sound = 100, .classic = 0, .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 11, .move_r2 = 12, .rumble = 1,
     .panels = 1, .art = "pray_for_death_panels.png", .patch11 = 1,
 };
 
@@ -27,7 +27,7 @@ static const struct { const char *key; int *val; int lo, hi; } keys[] = {
     { "widescreen", &cfg.widescreen, 0, 2 }, { "xbr", &cfg.xbr, 0, 1 }, { "music", &cfg.music, 0, 100 },
     { "sound", &cfg.sound, 0, 100 }, { "classic", &cfg.classic, 0, 1 },
     { "pad1", &cfg.pad1, 0, 2 }, { "pad2", &cfg.pad2, 0, 2 },
-    { "pad_l1", &cfg.move_l1, 0, 12 }, { "pad_r1", &cfg.move_r1, 0, 12 }, { "pad_l2", &cfg.move_l2, 0, 12 }, { "pad_r2", &cfg.move_r2, 0, 12 },
+    { "pad_l1", &cfg.move_l1, 0, 12 }, { "pad_r1", &cfg.move_r1, 0, 12 }, { "pad_l2", &cfg.move_l2, 0, 12 }, { "pad_r2", &cfg.move_r2, 0, 12 }, { "pad_vibration", &cfg.rumble, 0, 1 },
     { "game_texts", &cfg.lang, 0, 1 }, { "cheat_health", &cfg.ch_health, 0, 3 }, { "cheat_continues", &cfg.ch_credits, 0, 1 }, { "cheat_speed", &cfg.ch_speed, 0, 2 }, { "cheat_portable", &cfg.ch_portable, 0, 1 }, { "cheat_toon", &cfg.ch_toon, 0, 1 }, { "cheat_pause_game", &cfg.ch_pause, 0, 1 }, { "cheat_clock", &cfg.ch_time, 0, 1 }, { "cheat_one_hit", &cfg.ch_onehit, 0, 2 }, { "patch_1_1_texts", &cfg.patch11, 0, 1 }, { "move_panels", &cfg.panels, 0, 2 },
 };
 

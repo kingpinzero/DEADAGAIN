@@ -59,7 +59,7 @@ static void act_defaults(void)
     int fs = cfg.fullscreen, lang = cfg.lang;
     settings_t d = { .aspect = 0, .filter = 1, .scanline = 50, .curvature = 30, .mask = 1, .glow = 1, .vignette = 1, .vsync = 1,
                      .widescreen = 0, .xbr = 1, .hd = 0, .music = 100, .sound = 100,
-                     .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 11, .move_r2 = 12,
+                     .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 11, .move_r2 = 12, .rumble = 1,
                      .panels = 1, .art = "pray_for_death_panels.png", .patch11 = 1 };
     cfg = d; cfg.fullscreen = fs; cfg.lang = lang; art_scan();
     snprintf(msg, sizeof msg, "%s", T("Defaults restored"));
@@ -109,6 +109,7 @@ static const item_t items_controls[] = {
     { IT_HDR, "Gamepads" },
     { IT_CHOICE, "First pad plays", &cfg.pad1, CHOICES(c_player) },
     { IT_CHOICE, "Second pad plays", &cfg.pad2, CHOICES(c_player) },
+    { IT_CHOICE, "Vibration when hit", &cfg.rumble, CHOICES(c_noyes) },
     { IT_HDR, "One-button moves" },
     { IT_CHOICE, "L1 / LB", &cfg.move_l1, pad_move_names, PAD_NMOVES },
     { IT_CHOICE, "R1 / RB", &cfg.move_r1, pad_move_names, PAD_NMOVES },

@@ -33,7 +33,7 @@ static const char *const tr[][UI_LANGS] = {
     { "Diagnostics", "Diagnostica" }, { "Sprite boxes (F4)", "Riquadri degli sprite (F4)" },
     /* Controls */
     { "Gamepads", "Pad" }, { "First pad plays", "Il primo pad comanda" }, { "Second pad plays", "Il secondo pad comanda" },
-    { "One-button moves", "Mosse con un tasto" },
+    { "One-button moves", "Mosse con un tasto" }, { "Vibration when hit", "Vibrazione quando vieni colpito" },
     { "Special 1", "Speciale 1" }, { "Special 2", "Speciale 2" }, { "Special 3", "Speciale 3" },
     { "Special 4", "Speciale 4" }, { "Special 5", "Speciale 5" }, { "Special 6", "Speciale 6" },
     { "Killer chain: 20 hits", "Killer chain: 20 colpi" }, { "Killer chain: 40 hits", "Killer chain: 40 colpi" },

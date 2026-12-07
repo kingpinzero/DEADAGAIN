@@ -151,7 +151,9 @@ What exists so far:
   player 2 at 0x997f0: count, move id, up to six input codes) and matches them
   against the history of key presses; the macro presses, for each code, the key
   that has that code at that moment (the horizontal codes follow the side the
-  fighter faces), so it works facing either way.
+  fighter faces), so it works facing either way. A pad vibrates when its
+  player is hit (harder for heavy hits, long on a knock-out): the fighters'
+  health is an int16 at 0x9bd1f (P1) and 0x9b3cb (P2), 91 when full.
 * **Widescreen** (`runtime/widescreen.c`, experimental). Fights only: menus and
   the other screens stay 4:3. An arena is ~90
   pre-rendered 320x200 views, one per camera position, drawn by
@@ -231,8 +233,9 @@ With a wide window and the game in 4:3, the sides show an artwork from the
 `artwork` folder (next to `PRAY.EXE` or the executable; any PNG/JPG, picked in
 F1 > Remaster; a PNG with transparency goes over the game like a bezel) and two
 move panels for player 1 or 2: specials and combo breaker on the left, killer
-chain, deadly and idiot move on the right. They follow the cursor on the select
-screen and stay during the fight; the text always stays inside its column (the
+chain, deadly and idiot move on the right. They follow that player's cursor on
+the select screen (P1 0xb1210, P2 0xb1244 in VS mode, each kept twice) and stay
+during the fight; the text always stays inside its column (the
 font shrinks when needed). The moves are read from the fighter's `.WCF` file
 (`runtime/moves.c`), named after the manual and the game's own hint screens.
 `artwork/pray_for_death_panels.png` is original, drawn by

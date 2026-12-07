@@ -40,6 +40,7 @@ static int in_game;        /* from the loading of the fighters to the main menu 
 void hook_fighter_load(void) { in_game = 1; cheats_apply(); }
 void hook_fighter_load_exit(void) { }
 void hook_main_menu(void) { in_game = 0; cheats_apply(); }
+int cheats_in_game(void) { return in_game; }
 void hook_main_menu_exit(void) { }    /* the cheats as they were at the last call */
 
 static void flag(int on, int was, uint32_t a, uint8_t v_on, uint8_t v_off)

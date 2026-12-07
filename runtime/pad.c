@@ -136,10 +136,18 @@ int moves_panel_fighter(int p)
 {
     static int last[2] = { -1, -1 };
     if (p < 0 || p > 1) return -1;
-    /* select screen: its cursor, kept with two copies and -1 markers around */
-    if (p == 0) {
-        int32_t c = (int32_t)RD32(A(0xb1210)), c2 = (int32_t)RD32(A(0xb1248));
-        if (c == c2 && c >= 0 && c < 12 && (int32_t)RD32(A(0xb1220)) == -1 && (int32_t)RD32(A(0xb1244)) == -1) return last[p] = c;
+    /* select screen: each player's cursor is kept twice (P1 0xb1210 / 0xb1248,
+     * P2 0xb1244 / 0xb126c), with -1 at 0xb1220; out of VS mode P2's is -1 */
+    if ((int32_t)RD32(A(0xb1220)) == -1) {
+        int32_t p2 = (int32_t)RD32(A(0xb1244)), p2b = (int32_t)RD32(A(0xb126c));
+        int p2ok = p2 == p2b && p2 >= 0 && p2 < 12;
+        if (p == 0) {
+            int32_t c = (int32_t)RD32(A(0xb1210)), c2 = (int32_t)RD32(A(0xb1248));
+            if (c == c2 && c >= 0 && c < 12 && (p2 == -1 || p2ok)) return last[p] = c;
+        } else if (p2ok) {
+            int32_t c = (int32_t)RD32(A(0xb1210)), c2 = (int32_t)RD32(A(0xb1248));
+            if (c == c2 && c >= 0 && c < 12) return last[p] = p2;
+        }
     }
     int f = fighter_of(p);
     if (f >= 0) last[p] = f;
@@ -286,10 +294,36 @@ static void fix_key_conflicts(void)
         }
 }
 
+/* Vibration: a pad shakes when its player takes a hit, more for a bigger one,
+ * and longer for a knock-out. The game keeps each fighter's health as an int16
+ * (91 = full): P1 at 0x9bd1f, P2 at 0x9b3cb. */
+static void rumble_hits(void)
+{
+    static const uint32_t hp_addr[2] = { 0x9bd1f, 0x9b3cb };
+    static int16_t prev[2] = { -1, -1 };
+    int cheats_in_game(void);
+    int fight = cheats_in_game();
+    for (int p = 0; p < 2; p++) {
+        int16_t h = fight ? (int16_t)RD16(A(hp_addr[p])) : -1;
+        if (h < 0 || h > 0x5b) { prev[p] = -1; continue; }
+        if (prev[p] > 0 && h < prev[p] && cfg.rumble) {
+            int dmg = prev[p] - h, ko = h == 0;
+            uint16_t lo = (uint16_t)(ko ? 0xffff : dmg * 0x1400 + 0x2800 > 0xffff ? 0xffff : dmg * 0x1400 + 0x2800);
+            uint16_t hi = (uint16_t)(ko ? 0xc000 : lo / 2);
+            Uint32 ms = ko ? 700 : (Uint32)(90 + dmg * 12 > 350 ? 350 : 90 + dmg * 12);
+            if (getenv("PFD_RUMBLELOG")) fprintf(stderr, "rumble: player %d hit %d -> %d, %04x/%04x %ums\n", p + 1, prev[p], h, lo, hi, (unsigned)ms);
+            for (int i = 0; i < MAXPADS; i++)
+                if (pads[i] && pad_player(i) == p) SDL_GameControllerRumble(pads[i], lo, hi, ms);
+        }
+        prev[p] = h;
+    }
+}
+
 void pad_update(void)
 {
     uint64_t now = plat_ticks_us();
     fix_key_conflicts();
+    rumble_hits();
     int want[2][12] = { { 0 } }, used[2] = { 0, 0 };
     if (!menu_open) for (int i = 0; i < MAXPADS; i++) {
         SDL_GameController *c = pads[i];
