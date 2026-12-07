@@ -453,6 +453,16 @@ int main(int argc, char **argv)
     plat_init(headless);
     video_init(headless);
     dos_init(dir, find_cue(dir));
+    for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--export-texts")) {
+        /* lang/en.txt from the user's own .INS files, the base for a translation (lang.c) */
+        int lang_export(char *, size_t);
+        char out[1300], m[1500]; int n = lang_export(out, sizeof out);
+        if (n) snprintf(m, sizeof m, "%d texts written to %s", n, out);
+        else snprintf(m, sizeof m, "Could not write the texts (no .INS files in %s?)", dir);
+        fprintf(stderr, "%s\n", m);
+        if (!headless) SDL_ShowSimpleMessageBox(n ? SDL_MESSAGEBOX_INFORMATION : SDL_MESSAGEBOX_ERROR, "Pray for Death", m, NULL);
+        plat_quit(); return n ? 0 : 1;
+    }
     for (int i = 0; i < 6; i++) set_seg(i, SEL_DATA);
     set_seg(CS, SEL_CODE);
     set_seg(ES, SEL_PSP);

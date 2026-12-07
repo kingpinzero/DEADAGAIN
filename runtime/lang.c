@@ -182,3 +182,100 @@ int lang_ins(const char *dosname, const char *hostpath, const uint8_t **data, ui
 
 /* for the menu: is the translation there? */
 int lang_available(void) { load(); return lang_blocks; }
+
+/* ------------------------------------------------------------ export
+ * Writes the English texts of the user's own copy of the game (the .INS files
+ * in the game folder, or the 1.1 patch's when they are used) to lang/en.txt,
+ * in the format above: the base to start a translation from. Nothing of the
+ * game is distributed with the port; this file is made on the user's machine. */
+#include <dirent.h>
+#ifdef _WIN32
+#include <io.h>
+#endif
+
+static void put_utf8(FILE *f, uint8_t c)
+{
+    static const struct { uint8_t c; const char *u; } map[] = {
+        { 0x85, "\xc3\xa0" }, { 0x8a, "\xc3\xa8" }, { 0x82, "\xc3\xa9" }, { 0x8d, "\xc3\xac" }, { 0x95, "\xc3\xb2" }, { 0x97, "\xc3\xb9" },
+        { 0xa0, "\xc3\xa1" }, { 0xa1, "\xc3\xad" }, { 0xa2, "\xc3\xb3" }, { 0xa3, "\xc3\xba" }, { 0xa4, "\xc3\xb1" }, { 0xa5, "\xc3\x91" },
+        { 0x81, "\xc3\xbc" }, { 0x87, "\xc3\xa7" }, { 0x88, "\xc3\xaa" }, { 0x89, "\xc3\xab" }, { 0x83, "\xc3\xa2" }, { 0x84, "\xc3\xa4" },
+        { 0x8b, "\xc3\xaf" }, { 0x8c, "\xc3\xae" }, { 0x93, "\xc3\xb4" }, { 0x94, "\xc3\xb6" }, { 0x96, "\xc3\xbb" }, { 0xa8, "\xc2\xbf" },
+        { 0xad, "\xc2\xa1" },
+    };
+    if (c >= 0x20 && c < 0x7f) { fputc(c, f); return; }
+    for (size_t i = 0; i < sizeof map / sizeof *map; i++) if (map[i].c == c) { fputs(map[i].u, f); return; }
+    fputc('?', f);
+}
+
+static int cmp_name(const void *a, const void *b) { return strcasecmp(*(char *const *)a, *(char *const *)b); }
+
+/* returns the number of texts written (0 on error); path receives the file written */
+int lang_export(char *path, size_t pn)
+{
+    int patch11_file(const char *, const uint8_t **, uint32_t *);
+    size_t gl = strlen(game_dir);
+    const char *sep = gl && (game_dir[gl - 1] == '/' || game_dir[gl - 1] == '\\') ? "" : "/";
+    char names[64][64]; int nn = 0;
+    DIR *d = opendir(game_dir);
+    if (!d) return 0;
+    struct dirent *e;
+    while ((e = readdir(d)) && nn < 64) {
+        size_t l = strlen(e->d_name);
+        if (l > 4 && l < 60 && !strcasecmp(e->d_name + l - 4, ".INS")) snprintf(names[nn++], sizeof names[0], "%s", e->d_name);
+    }
+    closedir(d);
+    char *order[64]; for (int i = 0; i < nn; i++) order[i] = names[i];
+    qsort(order, (size_t)nn, sizeof *order, cmp_name);
+    char dir[1200]; snprintf(dir, sizeof dir, "%s%slang", game_dir, sep);
+#ifdef _WIN32
+    mkdir(dir);
+#else
+    mkdir(dir, 0755);
+#endif
+    snprintf(path, pn, "%s/en.txt", dir);
+    FILE *f = fopen(path, "wb");
+    if (!f) return 0;
+    fputs("# Pray for Death - the game's texts in English, written from your own copy of the game\n"
+          "# (PrayForDeath --export-texts, or System > Export the game texts in the F1 menu).\n#\n"
+          "# To translate: copy this file to lang/<language>.txt (it.txt for Italian) and\n"
+          "# replace the lines of each block. A block [FILE n] replaces text n of that file,\n"
+          "# line by line, up to the next block (blank lines at its end don't count). Lines\n"
+          "# starting with # are comments. A block you leave out keeps the English text.\n"
+          "# Keep the line lengths close to the original ones: the game does not wrap lines.\n"
+          "# Do not publish this file: it is the game's own text, from your copy.\n", f);
+    int total = 0;
+    for (int i = 0; i < nn; i++) {
+        char host[1300]; snprintf(host, sizeof host, "%s%s%s", game_dir, sep, order[i]);
+        const uint8_t *pd; uint32_t n; uint8_t *src = NULL;
+        char upper[64]; snprintf(upper, sizeof upper, "%s", order[i]);
+        for (char *q = upper; *q; q++) if (*q >= 'a' && *q <= 'z') *q -= 32;
+        if (cfg.patch11 && patch11_file(upper, &pd, &n)) { src = malloc(n); memcpy(src, pd, n); }
+        else src = read_all(host, &n);
+        if (!src || n < 0xa0) { free(src); continue; }
+        fprintf(f, "\n# ---------------------------------------------------------------- %s\n", upper);
+        int t = 0; uint32_t k = 0xa0;
+        while (k <= n) {
+            uint32_t end = k; while (end < n && src[end] != '*') end++;
+            fprintf(f, "[%s %d]\n", upper, t);
+            /* 80-byte line slots, NOT-ed text ending with a NOT-ed '\n' */
+            for (uint32_t s = k; s + 1 <= end; s += 80) {
+                uint32_t lim = s + 80 < end ? s + 80 : end;
+                int any = 0;
+                for (uint32_t c = s; c < lim; c++) {
+                    uint8_t ch = (uint8_t)~src[c];
+                    if (ch == '\n' || src[c] == 0) break;
+                    put_utf8(f, ch); any = 1;
+                }
+                (void)any;
+                fputc('\n', f);
+            }
+            fputc('\n', f);
+            t++; total++;
+            k = end + 1;
+        }
+        free(src);
+    }
+    fclose(f);
+    fprintf(stderr, "lang: %d texts written to %s\n", total, path);
+    return total;
+}

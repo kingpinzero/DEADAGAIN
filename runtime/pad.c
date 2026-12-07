@@ -168,8 +168,10 @@ int pad_fighter_summary(int p, char *out, size_t n)
     out[0] = 0;
     if (f < 0 || move_entry(p, M_BREAKER) < 0) return 0;
     int sp = 0; while (sp < 6 && move_entry(p, M_SPECIAL1 + sp) >= 0) sp++;
-    snprintf(out, n, "%s: %d specials%s%s%s%s", fighter_names[f], sp, move_entry(p, M_CHAIN) >= 0 ? ", killer chain" : "",
-             ", combo breaker", move_entry(p, M_DEADLY) >= 0 ? ", deadly move" : "", move_entry(p, M_IDIOT) >= 0 ? ", idiot move" : "");
+    const char *ui_tr(const char *);
+    size_t l = (size_t)snprintf(out, n, ui_tr("%s: %d specials"), fighter_names[f], sp);
+    if (l < n) snprintf(out + l, n - l, "%s%s%s%s", move_entry(p, M_CHAIN) >= 0 ? ui_tr(", killer chain") : "", ui_tr(", combo breaker"),
+                        move_entry(p, M_DEADLY) >= 0 ? ui_tr(", deadly move") : "", move_entry(p, M_IDIOT) >= 0 ? ui_tr(", idiot move") : "");
     return 1;
 }
 

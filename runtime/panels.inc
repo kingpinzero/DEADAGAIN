@@ -178,32 +178,33 @@ static void col_inputs(col_t *k, font_t fb, const move_t *m, int s, int gap)
     k->y += s + gap;
 }
 
-static const char *const L_SPECIALS[2] = { "SPECIAL MOVES", "MOSSE SPECIALI" };
-static const char *const L_SPECIAL[2] = { "Special move", "Mossa speciale" };
-static const char *const L_CHAIN[2] = { "KILLER CHAIN", "KILLER CHAIN" };
-static const char *const L_OPEN[2] = { "Opening", "Apertura" };
-static const char *const L_20[2] = { "then, 20 hits", "poi, 20 colpi" };
-static const char *const L_40[2] = { "or 40 hits", "oppure 40 colpi" };
-static const char *const L_BREAKER[2] = { "COMBO BREAKER", "COMBO BREAKER" };
-static const char *const L_DEADLY[2] = { "DEADLY MOVE", "MOSSA MORTALE" };
-static const char *const L_IDIOT[2] = { "IDIOT MOVE", "MOSSA IDIOTA" };
-static const char *const L_NOTE1[2] = { "P1 P2 punch, K1 K2 kick (fast, strong): pad X Y, A B", "P1 P2 pugno, K1 K2 calcio (veloce, forte): pad X Y, A B" };
-static const char *const L_NOTE2[2] = { "Arrows as facing right", "Frecce: rivolto a destra" };
-static const char *const L_NOTE3[2] = { "Deadly and idiot move: match won, at the right distance",
-                                        "Mosse mortale e idiota: a incontro vinto, alla distanza giusta" };
+/* panel labels: English keys, translated by ui_lang.c */
+const char *ui_tr(const char *en);
+#define L_SPECIALS ui_tr("SPECIAL MOVES")
+#define L_SPECIAL ui_tr("Special move")
+#define L_CHAIN ui_tr("KILLER CHAIN")
+#define L_OPEN ui_tr("Opening")
+#define L_20 ui_tr("then, 20 hits")
+#define L_40 ui_tr("or 40 hits")
+#define L_BREAKER ui_tr("COMBO BREAKER")
+#define L_DEADLY ui_tr("DEADLY MOVE")
+#define L_IDIOT ui_tr("IDIOT MOVE")
+#define L_NOTE1 ui_tr("P1 P2 punch, K1 K2 kick (fast, strong): pad X Y, A B")
+#define L_NOTE2 ui_tr("Arrows as facing right")
+#define L_NOTE3 ui_tr("Deadly and idiot move: match won, at the right distance")
 
 /* text wrapped at the column's width (only a single word too long makes it not fit) */
 static void col_wrap(col_t *k, font_t f, const char *s, int r, int g, int b, int gap)
 {
-    char line[200] = "", word[96]; const char *p = s;
+    char line[300] = "", word[96]; const char *p = s;
     while (*p) {
         int n = 0; while (*p == ' ') p++;
         while (*p && *p != ' ' && n < 95) word[n++] = *p++;
         word[n] = 0;
         if (!n) break;
-        char trial[300]; snprintf(trial, sizeof trial, "%s%s%s", line, line[0] ? " " : "", word);
+        char trial[400]; snprintf(trial, sizeof trial, "%s%s%s", line, line[0] ? " " : "", word);
         if (line[0] && text_w(f, trial) > k->x1 - k->x0) { col_text(k, f, line, FLAT, r, g, b, 0); snprintf(line, sizeof line, "%s", word); }
-        else snprintf(line, sizeof line, "%s", trial);
+        else { memcpy(line, trial, sizeof line - 1); line[sizeof line - 1] = 0; }
     }
     if (line[0]) col_text(k, f, line, FLAT, r, g, b, gap);
 }
@@ -221,14 +222,14 @@ static int panels_layout(col_t *L, col_t *R, int fs, int fighter)
     /* left: who, and the specials */
     col_text(L, fName, moves_fighter_name[fighter], BLOOD, 0, 0, 0, 0);
     col_text(L, fSmall, moves_fighter_title[lg][fighter], FLAT, 200, 185, 160, gap * 3);
-    col_text(L, fHdr, L_SPECIALS[lg], FLAT, 225, 62, 40, gap);
+    col_text(L, fHdr, L_SPECIALS, FLAT, 225, 62, 40, gap);
     for (int i = 0; i < n; i++) if (mv[i].role == MR_SPECIAL) {
-        col_wrap(L, fMove, mv[i].name ? mv[i].name : L_SPECIAL[lg], 255, 250, 240, gap / 2);
+        col_wrap(L, fMove, mv[i].name ? mv[i].name : L_SPECIAL, 255, 250, 240, gap / 2);
         col_inputs(L, fBadge, &mv[i], icon, gap * 2);
     }
     for (int i = 0; i < n; i++) if (mv[i].role == MR_BREAKER) {
         L->y += gap;
-        col_text(L, fHdr, L_BREAKER[lg], FLAT, 225, 62, 40, gap);
+        col_text(L, fHdr, L_BREAKER, FLAT, 225, 62, 40, gap);
         if (mv[i].name) col_wrap(L, fMove, mv[i].name, 255, 250, 240, gap / 2);
         col_inputs(L, fBadge, &mv[i], icon, gap * 2);
     }
@@ -238,11 +239,11 @@ static int panels_layout(col_t *L, col_t *R, int fs, int fighter)
     for (size_t o = 0; o < sizeof order / sizeof *order; o++)
         for (int i = 0; i < n; i++) if (mv[i].role == order[o]) {
             int r = order[o];
-            if (r == MR_CHAIN) col_text(R, fHdr, L_CHAIN[lg], FLAT, 225, 62, 40, gap);
-            if (r == MR_BREAKER) col_text(R, fHdr, L_BREAKER[lg], FLAT, 225, 62, 40, gap);
-            if (r == MR_DEADLY) col_text(R, fHdr, L_DEADLY[lg], FLAT, 225, 62, 40, gap);
-            if (r == MR_IDIOT) col_text(R, fHdr, L_IDIOT[lg], FLAT, 225, 62, 40, gap);
-            const char *sub = r == MR_CHAIN ? L_OPEN[lg] : r == MR_CHAIN20 ? L_20[lg] : r == MR_CHAIN40 ? L_40[lg] : NULL;
+            if (r == MR_CHAIN) col_text(R, fHdr, L_CHAIN, FLAT, 225, 62, 40, gap);
+            if (r == MR_BREAKER) col_text(R, fHdr, L_BREAKER, FLAT, 225, 62, 40, gap);
+            if (r == MR_DEADLY) col_text(R, fHdr, L_DEADLY, FLAT, 225, 62, 40, gap);
+            if (r == MR_IDIOT) col_text(R, fHdr, L_IDIOT, FLAT, 225, 62, 40, gap);
+            const char *sub = r == MR_CHAIN ? L_OPEN : r == MR_CHAIN20 ? L_20 : r == MR_CHAIN40 ? L_40 : NULL;
             char line[128];
             if (sub && mv[i].name) snprintf(line, sizeof line, "%s: %s", sub, mv[i].name);
             else snprintf(line, sizeof line, "%s", sub ? sub : mv[i].name ? mv[i].name : "");
@@ -250,9 +251,9 @@ static int panels_layout(col_t *L, col_t *R, int fs, int fighter)
             col_inputs(R, fBadge, &mv[i], icon, gap * 2);
         }
     R->y += gap;
-    col_note(R, fSmall, L_NOTE1[lg], gap);
-    col_note(R, fSmall, L_NOTE2[lg], gap);
-    if (fighter < 10) col_note(R, fSmall, L_NOTE3[lg], gap);
+    col_note(R, fSmall, L_NOTE1, gap);
+    col_note(R, fSmall, L_NOTE2, gap);
+    if (fighter < 10) col_note(R, fSmall, L_NOTE3, gap);
     int fits = L->y <= L->ybot && R->y <= R->ybot && !L->over && !R->over;
     L->y = ly; R->y = ry;
     return fits;

@@ -88,11 +88,15 @@ static int xt_code(SDL_Scancode s, int *ext)
  * boxes), fb screenshot of the window, fa F1 menu, fe quit. While the menu is
  * open the arrow/Enter/Tab/Esc scancodes drive it. */
 typedef struct { uint64_t t; uint8_t code; } script_ev;
-static script_ev script[512]; static int script_n, script_i;
+static script_ev script[32768]; static int script_n, script_i;
 static void script_load(void)
 {
     const char *s = getenv("PFD_SCRIPT"); if (!s) return;
-    while (*s && script_n < 512) {
+    if (*s == '@') {   /* long scripts from a file: PFD_SCRIPT=@path */
+        static char buf[1 << 20]; FILE *f = fopen(s + 1, "rb"); if (!f) return;
+        size_t n = fread(buf, 1, sizeof buf - 1, f); fclose(f); buf[n] = 0; s = buf;
+    }
+    while (*s && script_n < 32768) {
         char *e; unsigned long t = strtoul(s, &e, 10); if (*e != ':') break;
         unsigned long c = strtoul(e + 1, &e, 16);
         script[script_n].t = t * 1000ull; script[script_n].code = (uint8_t)c; script_n++;

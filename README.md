@@ -210,8 +210,15 @@ the game reloads the file while it runs. Contributions are welcome.
 These are fan translations: the files hold only the translated sentences and
 the number of the text they replace, never the game's original text, which is
 read from your own copy of the game (you need one, as for the executable).
-To start a new language, the game can write the English texts of your copy to
-`lang/en.txt` in the same format, as the base to translate from.
+To start a new language, the game writes the English texts of your copy to
+`lang/en.txt` in the same format, as the base to translate from: F1 > System >
+"Export the game texts", or `PrayForDeath --export-texts`. With the 1.1 patch
+texts enabled the export holds the corrected ones. That file is the game's
+own text: keep it to yourself.
+
+The remaster's own interface (the F1 menu, its messages, the move panels)
+follows the same language choice; its strings are in `runtime/ui_lang.c`, one
+column per language, keyed by the English text.
 
 Limits of the game's font: accented letters are mapped to the code page 437
 glyphs it has (à â ä ç é è ê ë î ï ì ô ö ò û ù ü á í ó ú ñ ¿ ¡). It has no

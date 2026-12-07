@@ -19,14 +19,15 @@ extern const unsigned char font_title[], font_body[], font_gothic[];
 extern int show_drawlist;
 int menu_open;
 static int dirty = 1, tab, sel, top;
-static char msg[128];
+static char msg[256];
 
 /* ------------------------------------------------------------- strings */
 enum { TAB_VIDEO, TAB_REMASTER, TAB_CONTROLS, TAB_AUDIO, TAB_CHEATS, TAB_SYSTEM, TAB_COUNT };
 static const char *tab_names[TAB_COUNT] = { "Video", "Remaster", "Controls", "Audio", "Cheats", "System" };
 static const char *s_title = "Pray for Death: Dead Again";
 static const char *s_help = "Tab: section      Up/Down: select      Left/Right: change      Enter: confirm      F1/Esc: close";
-#define T(s) (s)
+const char *ui_tr(const char *en);   /* ui_lang.c: the menu speaks the language of the game texts */
+#define T(s) ui_tr(s)
 
 /* --------------------------------------------------------------- items */
 enum { IT_HDR, IT_CHOICE, IT_PERC, IT_ACTION };
@@ -61,12 +62,12 @@ static void act_defaults(void)
                      .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 11, .move_r2 = 12,
                      .panels = 1, .art = "pray_for_death_panels.png", .patch11 = 1 };
     cfg = d; cfg.fullscreen = fs; cfg.lang = lang; art_scan();
-    snprintf(msg, sizeof msg, "Defaults restored");
+    snprintf(msg, sizeof msg, "%s", T("Defaults restored"));
 }
 static int quit_armed;
 static void act_quit(void)
 {
-    if (!quit_armed) { quit_armed = 1; snprintf(msg, sizeof msg, "Press Enter again to quit"); return; }
+    if (!quit_armed) { quit_armed = 1; snprintf(msg, sizeof msg, "%s", T("Press Enter again to quit")); return; }
     settings_save(); plat_quit(); exit(0);
 }
 void plat_restart(void);
@@ -125,8 +126,8 @@ static const char *const c_onehit[] = { "Off", "Player 1's hits", "Everyone's hi
 static void act_unlock(void)
 {
     int cheats_unlock(void);
-    if (cheats_unlock()) snprintf(msg, sizeof msg, "Pain and Death are now in the select screen (saved by the game in PRAY.DEF)");
-    else snprintf(msg, sizeof msg, "Pain and Death unlocked for this session (PRAY.DEF not found: start a game once first)");
+    if (cheats_unlock()) snprintf(msg, sizeof msg, "%s", T("Pain and Death are now in the select screen (saved by the game in PRAY.DEF)"));
+    else snprintf(msg, sizeof msg, "%s", T("Pain and Death unlocked for this session (PRAY.DEF not found: start a game once first)"));
 }
 static const item_t items_cheats[] = {
     { IT_HDR, "The game's own cheats (credits codes, some never documented)" },
@@ -141,10 +142,18 @@ static const item_t items_cheats[] = {
     { IT_CHOICE, "Stop the clock", &cfg.ch_time, CHOICES(c_noyes) },
     { IT_CHOICE, "Knock-out at the first hit", &cfg.ch_onehit, CHOICES(c_onehit) },
 };
+static void act_export(void)
+{
+    int lang_export(char *, size_t);
+    char out[1300]; int n = lang_export(out, sizeof out);
+    if (n) snprintf(msg, sizeof msg, T("%d texts written to lang/en.txt in the game folder"), n);
+    else snprintf(msg, sizeof msg, "%s", T("Could not write lang/en.txt (no .INS files in the game folder?)"));
+}
 static const item_t items_system[] = {
     { IT_HDR, "Language" },
     { IT_CHOICE, "Game texts (taunts, cards, endings)", &cfg.lang, CHOICES(c_lang) },
     { IT_CHOICE, "Official 1.1 patch texts (patch folder)", &cfg.patch11, CHOICES(c_noyes) },
+    { IT_ACTION, "Export the game texts to lang/en.txt (to translate)", .action = act_export },
     { IT_HDR, "General" },
     { IT_ACTION, "Restore defaults", .action = act_defaults },
     { IT_ACTION, "Restart the game", .action = act_restart },
@@ -360,10 +369,10 @@ static void item_value(const item_t *it, char *v, size_t n)
     v[0] = 0;
     if (it->type == IT_CHOICE) {
         int k = *it->val; if (k < 0 || k >= it->nchoices) k = 0;
-        char seq[64];
+        char seq[48];
         /* a one-button move: its inputs for player 1's fighter, if in a fight */
-        if (it->choices == pad_move_names && pad_move_text(0, k, seq, sizeof seq)) snprintf(v, n, "%s   %s", it->choices[k], seq);
-        else snprintf(v, n, "%s", it->choices[k]);
+        if (it->choices == pad_move_names && pad_move_text(0, k, seq, sizeof seq)) snprintf(v, n, "%s   %s", T(it->choices[k]), seq);
+        else snprintf(v, n, "%s", T(it->choices[k]));
     }
     else if (it->type == IT_PERC) snprintf(v, n, "%d%%", *it->val);
 }
@@ -461,9 +470,9 @@ int menu_render(uint32_t *out, int W, int H)
             rect(&c, lx - (int)(3 * u), y + rowh / 10, (int)(0.6 * u) + 1, rowh - rowh / 5, 230, 212, 170, 255);
         }
         text(&c, fi, T(it->label), lx, ty2, FLAT, s ? 255 : 210, s ? 248 : 198, s ? 235 : 182);
-        char v[64]; item_value(it, v, sizeof v);
+        char v[128]; item_value(it, v, sizeof v);
         if (v[0]) {
-            char str[96]; snprintf(str, sizeof str, "\xe2\x80\xb9  %s  \xe2\x80\xba", v);
+            char str[160]; snprintf(str, sizeof str, "\xe2\x80\xb9  %s  \xe2\x80\xba", v);
             text(&c, fi, str, rx - text_w(fi, str), ty2, FLAT, s ? 255 : 222, s ? 218 : 182, s ? 150 : 120);
         }
     }
@@ -472,8 +481,8 @@ int menu_render(uint32_t *out, int W, int H)
     char coll[1300];
     if (!msg[0] && tab == TAB_CONTROLS) {
         char fs[160];
-        if (pad_fighter_summary(0, fs, sizeof fs)) snprintf(coll, sizeof coll, "%d pad(s).  %s.  B/F = back/forward, SP HP SK HK = X Y A B", pad_count(), fs);
-        else snprintf(coll, sizeof coll, "%d pad(s) connected.  The moves of your fighter show here during a fight", pad_count());
+        if (pad_fighter_summary(0, fs, sizeof fs)) snprintf(coll, sizeof coll, T("%d pad(s).  %s.  B/F = back/forward, SP HP SK HK = X Y A B"), pad_count(), fs);
+        else snprintf(coll, sizeof coll, T("%d pad(s) connected.  The moves of your fighter show here during a fight"), pad_count());
         help = coll;
     }
     if (!msg[0] && tab == TAB_REMASTER && remaster_dump_dir()) {
@@ -483,13 +492,13 @@ int menu_render(uint32_t *out, int W, int H)
     int patch11_available(void);
     if (!msg[0] && tab == TAB_SYSTEM && sel >= 0 && sel < tabs[tab].n && tabs[tab].it[sel].val == &cfg.patch11) {
         int n = patch11_available();
-        if (n) snprintf(coll, sizeof coll, "1.1 patch found: %d corrected text files (English) used instead of the 1.0 ones", n);
-        else snprintf(coll, sizeof coll, "Put the official patch P4DEATH1.ZIP (or its files) in a folder named patch next to the game");
+        if (n) snprintf(coll, sizeof coll, T("1.1 patch found: %d corrected text files (English) used instead of the 1.0 ones"), n);
+        else snprintf(coll, sizeof coll, "%s", T("Put the official patch P4DEATH1.ZIP (or its files) in a folder named patch next to the game"));
         help = coll;
     } else if (!msg[0] && tab == TAB_SYSTEM && cfg.lang == 1) {
         int n = lang_available();
-        if (n) snprintf(coll, sizeof coll, "Italiano: %d texts from lang/it.txt (shown the next time the game loads them)", n);
-        else snprintf(coll, sizeof coll, "Italiano: lang/it.txt not found next to PRAY.EXE: texts stay in English");
+        if (n) snprintf(coll, sizeof coll, T("Italiano: %d texts from lang/it.txt (shown the next time the game loads them)"), n);
+        else snprintf(coll, sizeof coll, "%s", T("Italiano: lang/it.txt not found next to PRAY.EXE: texts stay in English"));
         help = coll;
     }
     font_t fh = font(&f_body, (int)(2.3 * u));
