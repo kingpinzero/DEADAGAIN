@@ -15,7 +15,7 @@
 #define STBTT_STATIC
 #include "stb_truetype.h"
 
-extern const unsigned char font_title[], font_body[];
+extern const unsigned char font_title[], font_body[], font_gothic[];
 extern int show_drawlist;
 int menu_open;
 static int dirty = 1, tab, sel, top;
@@ -24,7 +24,7 @@ static char msg[128];
 /* ------------------------------------------------------------- strings */
 enum { TAB_VIDEO, TAB_REMASTER, TAB_CONTROLS, TAB_AUDIO, TAB_CHEATS, TAB_SYSTEM, TAB_COUNT };
 static const char *tab_names[TAB_COUNT] = { "Video", "Remaster", "Controls", "Audio", "Cheats", "System" };
-static const char *s_title = "SETTINGS";
+static const char *s_title = "Pray for Death: Dead Again";
 static const char *s_help = "Tab: section      Up/Down: select      Left/Right: change      Enter: confirm      F1/Esc: close";
 #define T(s) (s)
 
@@ -220,13 +220,14 @@ static void rect(canvas_t *c, int x, int y, int w, int h, int r, int g, int b, i
     for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) put(c, i, j, r, g, b, a);
 }
 
-static stbtt_fontinfo f_title, f_body;
+static stbtt_fontinfo f_title, f_body, f_gothic;
 static int fonts_ok;
 static void fonts_init(void)
 {
     if (fonts_ok) return;
     stbtt_InitFont(&f_title, font_title, stbtt_GetFontOffsetForIndex(font_title, 0));
     stbtt_InitFont(&f_body, font_body, stbtt_GetFontOffsetForIndex(font_body, 0));
+    stbtt_InitFont(&f_gothic, font_gothic, stbtt_GetFontOffsetForIndex(font_gothic, 0));
     fonts_ok = 1;
 }
 
@@ -287,15 +288,34 @@ static uint8_t *text_mask(font_t f, const char *s, int pad, int *bw, int *bh)
     return m;
 }
 
-enum { FLAT, FLAME };
+enum { FLAT, FLAME, BLOOD };
 /* text with its top left corner at (x, y); returns the width */
 static int text(canvas_t *c, font_t f, const char *s, int x, int y, int style, int r, int g, int b)
 {
-    int pad = style == FLAME ? f.line / 14 + 2 : 1, bw, bh;
+    int pad = style != FLAT ? f.line / 14 + 2 : 1, bw, bh;
     uint8_t *m = text_mask(f, s, pad, &bw, &bh);
 #define COV(i, j) ((i) < 0 || (j) < 0 || (i) >= bw || (j) >= bh ? 0 : m[(j) * bw + (i)])
     int ox = x - pad - 1, oy = y - pad - 1;
-    if (style == FLAME) {
+    if (style == BLOOD) {
+        /* the game's own red lettering ("Ready to Die", "Fight!"): bright red
+         * fading to dark blood, a black edge and a shadow */
+        int ol = f.line / 30 > 1 ? f.line / 30 : 1, sh = ol + 1;
+        for (int j = 0; j < bh + sh; j++) for (int i = 0; i < bw + sh; i++) { int a = COV(i - sh, j - sh); if (a) put(c, ox + i, oy + j, 0, 0, 0, a * 3 / 4); }
+        for (int j = -ol; j < bh + ol; j++) for (int i = -ol; i < bw + ol; i++) {
+            int a = 0;
+            for (int dj = -ol; dj <= ol && a < 255; dj++) for (int di = -ol; di <= ol; di++) {
+                if (di * di + dj * dj > ol * ol + ol) continue;
+                int v = COV(i + di, j + dj); if (v > a) a = v;
+            }
+            if (a) put(c, ox + i, oy + j, 25, 0, 0, a);
+        }
+        int top = pad + 1 + f.line / 6, bot = pad + 1 + f.line * 5 / 6;
+        for (int j = 0; j < bh; j++) {
+            double t = bot > top ? (double)(j - top) / (bot - top) : 0; if (t < 0) t = 0; if (t > 1) t = 1;
+            int R = (int)(255 - 90 * t), G = (int)(70 - 62 * t), B = (int)(50 - 42 * t);
+            for (int i = 0; i < bw; i++) { int a = COV(i, j); if (a) put(c, ox + i, oy + j, R, G, B, a); }
+        }
+    } else if (style == FLAME) {
         int ol = f.line / 26 > 1 ? f.line / 26 : 1, sh = ol + 1;
         for (int j = 0; j < bh + sh; j++) for (int i = 0; i < bw + sh; i++) { int a = COV(i - sh, j - sh); if (a) put(c, ox + i, oy + j, 0, 0, 0, a * 3 / 5); }
         for (int j = -ol; j < bh + ol; j++) for (int i = -ol; i < bw + ol; i++) {
@@ -359,38 +379,61 @@ int menu_render(uint32_t *out, int W, int H)
     double u = H / 100.0; if (W / 150.0 < u) u = W / 150.0;
     int pw = (int)(140 * u), ph = (int)(88 * u); if (pw > W - 8) pw = W - 8;
     int px = (W - pw) / 2, py = (H - ph) / 2;
-    /* backdrop, panel, gold lines */
-    rect(&c, 0, 0, W, H, 0, 0, 0, 120);
-    rect(&c, px, py, pw, ph, 12, 12, 30, 238);
-    int gl = (int)(0.35 * u) + 1;
-    rect(&c, px, py, pw, gl, 240, 180, 40, 255); rect(&c, px, py + ph - gl, pw, gl, 240, 180, 40, 255);
+    /* backdrop: darkened, red towards the edges */
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+        double dx = (x - W / 2.0) / (W / 2.0), dy = (y - H / 2.0) / (H / 2.0), r = dx * dx * 0.6 + dy * dy;
+        put(&c, x, y, (int)(30 * (r > 1 ? 1 : r)), 0, 0, 150 + (int)(50 * (r > 1 ? 1 : r)));
+    }
+    /* the panel: charred, a glow of embers at the bottom */
+    for (int y = py; y < py + ph; y++) {
+        double t = (double)(y - py) / ph, g = t > 0.75 ? (t - 0.75) / 0.25 : 0;
+        rect(&c, px, y, pw, 1, (int)(22 - 8 * t + 45 * g * g), (int)(7 - 3 * t + 6 * g * g), (int)(9 - 4 * t), 242);
+    }
+    /* bone frame with a blood line inside, rivets at the corners */
+    int gl = (int)(0.35 * u) + 1, in = gl + (int)(0.5 * u) + 1;
+    rect(&c, px, py, pw, gl, 214, 200, 166, 255); rect(&c, px, py + ph - gl, pw, gl, 214, 200, 166, 255);
+    rect(&c, px, py, gl, ph, 214, 200, 166, 255); rect(&c, px + pw - gl, py, gl, ph, 214, 200, 166, 255);
+    rect(&c, px + in, py + in, pw - 2 * in, 1, 130, 18, 12, 255); rect(&c, px + in, py + ph - in - 1, pw - 2 * in, 1, 130, 18, 12, 255);
+    rect(&c, px + in, py + in, 1, ph - 2 * in, 130, 18, 12, 255); rect(&c, px + pw - in - 1, py + in, 1, ph - 2 * in, 130, 18, 12, 255);
+    {
+        int rr = (int)(1.1 * u) + 2;
+        int cx[4] = { px, px + pw - 1, px, px + pw - 1 }, cy[4] = { py, py, py + ph - 1, py + ph - 1 };
+        for (int k = 0; k < 4; k++)
+            for (int j = -rr; j <= rr; j++) for (int i = -rr; i <= rr; i++) {
+                double d = sqrt((double)i * i + j * j);
+                if (d > rr + 0.5) continue;
+                int a = d > rr - 0.5 ? (int)(255 * (rr + 0.5 - d)) : 255;
+                if (d > rr - 1.6 * (u / 4 + 1)) put(&c, cx[k] + i, cy[k] + j, 220, 170, 80, a);
+                else put(&c, cx[k] + i, cy[k] + j, 150 - (int)(40 * d / rr), 28, 18, a);
+            }
+    }
     /* title */
-    font_t ft = font(&f_title, (int)(6.2 * u));
-    text(&c, ft, T(s_title), px + (pw - text_w(ft, T(s_title))) / 2, py + (int)(2.2 * u), FLAME, 0, 0, 0);
-    font_t fs = font(&f_body, (int)(2.4 * u));
-    const char *sub = "Pray for Death  \xc2\xb7  remaster";
-    text(&c, fs, sub, px + pw - (int)(2 * u) - text_w(fs, sub), py + (int)(2.0 * u), FLAT, 150, 160, 190);
+    font_t ft = font(&f_gothic, (int)(6.6 * u));
+    text(&c, ft, T(s_title), px + (pw - text_w(ft, T(s_title))) / 2, py + (int)(1.6 * u), BLOOD, 0, 0, 0);
+    font_t fs = font(&f_body, (int)(2.2 * u));
+    const char *sub = "remaster";
+    text(&c, fs, sub, px + pw - (int)(3 * u) - text_w(fs, sub), py + (int)(2.4 * u), FLAT, 150, 132, 112);
     /* tabs */
-    int tsz = (int)(3.4 * u), tw, gap = (int)(3.5 * u);
+    int tsz = (int)(3.8 * u), tw, gap = (int)(3.5 * u);
     font_t fTab;
     for (;;) {
-        fTab = font(&f_title, tsz);
-        tw = 0; for (int i = 0; i < TAB_COUNT; i++) { char up[64]; upper(up, T(tab_names[i])); tw += text_w(fTab, up); }
+        fTab = font(&f_gothic, tsz);
+        tw = 0; for (int i = 0; i < TAB_COUNT; i++) tw += text_w(fTab, T(tab_names[i]));
         if (tw + gap * (TAB_COUNT - 1) <= pw - 6 * u || tsz <= 10) break;
         tsz--;
     }
-    int tx = px + (pw - (tw + gap * (TAB_COUNT - 1))) / 2, ty = py + (int)(11.5 * u);
+    int tx = px + (pw - (tw + gap * (TAB_COUNT - 1))) / 2, ty = py + (int)(11.0 * u);
     for (int i = 0; i < TAB_COUNT; i++) {
-        char up[64]; upper(up, T(tab_names[i]));
-        int wdt = text_w(fTab, up);
+        const char *nm = T(tab_names[i]);
+        int wdt = text_w(fTab, nm);
         if (i == tab) {
-            text(&c, fTab, up, tx, ty, FLAME, 0, 0, 0);
-            rect(&c, tx, ty + tsz * 5 / 4 + (int)(0.5 * u), wdt, (int)(0.45 * u) + 1, 240, 180, 40, 255);
-        } else text(&c, fTab, up, tx, ty, FLAT, 140, 142, 170);
+            text(&c, fTab, nm, tx, ty, BLOOD, 0, 0, 0);
+            rect(&c, tx, ty + tsz * 5 / 4 + (int)(0.5 * u), wdt, (int)(0.45 * u) + 1, 214, 200, 166, 255);
+        } else text(&c, fTab, nm, tx, ty, FLAT, 150, 135, 118);
         tx += wdt + gap;
     }
     int ly = ty + tsz * 5 / 4 + (int)(1.8 * u);
-    rect(&c, px + (int)(3 * u), ly, pw - (int)(6 * u), 1 + (int)(0.12 * u), 70, 72, 110, 255);
+    rect(&c, px + (int)(3 * u), ly, pw - (int)(6 * u), 1 + (int)(0.12 * u), 110, 22, 16, 255);
     /* items */
     const item_t *its = tabs[tab].it; int n = tabs[tab].n;
     int y0 = ly + (int)(2.2 * u), y1 = py + ph - (int)(7.5 * u);
@@ -407,17 +450,21 @@ int menu_render(uint32_t *out, int W, int H)
     for (int k = 0; k < lines && top + k < n; k++) {
         int i = top + k; const item_t *it = &its[i];
         int y = y0 + k * rowh, ty2 = y + (rowh - fi.line) / 2;
-        if (it->type == IT_HDR) { text(&c, fi, T(it->label), lx - (int)(2 * u), ty2, FLAT, 110, 170, 255); continue; }
+        if (it->type == IT_HDR) {
+            font_t fg = font(&f_gothic, isz * 6 / 5);
+            text(&c, fg, T(it->label), lx - (int)(2 * u), y + (rowh - fg.line) / 2, FLAT, 225, 62, 40);
+            continue;
+        }
         int s = i == sel;
         if (s) {
-            rect(&c, lx - (int)(3 * u), y + rowh / 10, rx - lx + (int)(6 * u), rowh - rowh / 5, 55, 62, 130, 235);
-            rect(&c, lx - (int)(3 * u), y + rowh / 10, (int)(0.6 * u) + 1, rowh - rowh / 5, 255, 150, 30, 255);
+            rect(&c, lx - (int)(3 * u), y + rowh / 10, rx - lx + (int)(6 * u), rowh - rowh / 5, 96, 14, 12, 235);
+            rect(&c, lx - (int)(3 * u), y + rowh / 10, (int)(0.6 * u) + 1, rowh - rowh / 5, 230, 212, 170, 255);
         }
-        text(&c, fi, T(it->label), lx, ty2, FLAT, s ? 255 : 205, s ? 255 : 205, s ? 255 : 215);
+        text(&c, fi, T(it->label), lx, ty2, FLAT, s ? 255 : 210, s ? 248 : 198, s ? 235 : 182);
         char v[64]; item_value(it, v, sizeof v);
         if (v[0]) {
             char str[96]; snprintf(str, sizeof str, "\xe2\x80\xb9  %s  \xe2\x80\xba", v);
-            text(&c, fi, str, rx - text_w(fi, str), ty2, FLAT, s ? 255 : 230, s ? 215 : 185, s ? 90 : 80);
+            text(&c, fi, str, rx - text_w(fi, str), ty2, FLAT, s ? 255 : 222, s ? 218 : 182, s ? 150 : 120);
         }
     }
     /* help line or message */
@@ -448,7 +495,7 @@ int menu_render(uint32_t *out, int W, int H)
     font_t fh = font(&f_body, (int)(2.3 * u));
     int hw = text_w(fh, help);
     if (hw > pw - 4 * u) { fh = font(&f_body, (int)(2.3 * u * (pw - 4 * u) / hw)); hw = text_w(fh, help); }
-    text(&c, fh, help, px + (pw - hw) / 2, py + ph - (int)(5.0 * u), FLAT, msg[0] ? 255 : 165, msg[0] ? 220 : 165, msg[0] ? 90 : 190);
+    text(&c, fh, help, px + (pw - hw) / 2, py + ph - (int)(5.0 * u), FLAT, msg[0] ? 255 : 178, msg[0] ? 205 : 160, msg[0] ? 120 : 145);
     return 1;
 }
 

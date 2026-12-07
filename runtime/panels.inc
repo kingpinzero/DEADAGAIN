@@ -213,35 +213,35 @@ static int panels_layout(col_t *L, col_t *R, int fs, int fighter)
 {
     int lg = cfg.lang == 1;
     move_t mv[25]; int n = moves_of(fighter, mv, 25);
-    font_t fName = font(&f_title, fs * 2), fHdr = font(&f_title, fs * 6 / 5), fMove = font(&f_body, fs),
+    font_t fName = font(&f_gothic, fs * 2), fHdr = font(&f_gothic, fs * 7 / 5), fMove = font(&f_body, fs),
            fSmall = font(&f_body, fs * 4 / 5), fBadge = font(&f_body, fs * 3 / 4);
     int gap = fs / 3, icon = fs * 6 / 5;
     L->over = R->over = 0;
     int ly = L->y, ry = R->y;
     /* left: who, and the specials */
-    col_text(L, fName, moves_fighter_name[fighter], FLAME, 0, 0, 0, 0);
+    col_text(L, fName, moves_fighter_name[fighter], BLOOD, 0, 0, 0, 0);
     col_text(L, fSmall, moves_fighter_title[lg][fighter], FLAT, 200, 185, 160, gap * 3);
-    col_text(L, fHdr, L_SPECIALS[lg], FLAT, 255, 120, 70, gap);
+    col_text(L, fHdr, L_SPECIALS[lg], FLAT, 225, 62, 40, gap);
     for (int i = 0; i < n; i++) if (mv[i].role == MR_SPECIAL) {
         col_wrap(L, fMove, mv[i].name ? mv[i].name : L_SPECIAL[lg], 255, 250, 240, gap / 2);
         col_inputs(L, fBadge, &mv[i], icon, gap * 2);
     }
     for (int i = 0; i < n; i++) if (mv[i].role == MR_BREAKER) {
         L->y += gap;
-        col_text(L, fHdr, L_BREAKER[lg], FLAT, 255, 120, 70, gap);
+        col_text(L, fHdr, L_BREAKER[lg], FLAT, 225, 62, 40, gap);
         if (mv[i].name) col_wrap(L, fMove, mv[i].name, 255, 250, 240, gap / 2);
         col_inputs(L, fBadge, &mv[i], icon, gap * 2);
     }
     /* right: the killer chain, the breaker, the finishing moves, notes */
-    col_text(R, fName, moves_fighter_name[fighter], FLAME, 0, 0, 0, gap * 3);
+    col_text(R, fName, moves_fighter_name[fighter], BLOOD, 0, 0, 0, gap * 3);
     static const int order[] = { MR_CHAIN, MR_CHAIN20, MR_CHAIN40, MR_DEADLY, MR_IDIOT };
     for (size_t o = 0; o < sizeof order / sizeof *order; o++)
         for (int i = 0; i < n; i++) if (mv[i].role == order[o]) {
             int r = order[o];
-            if (r == MR_CHAIN) col_text(R, fHdr, L_CHAIN[lg], FLAT, 255, 120, 70, gap);
-            if (r == MR_BREAKER) col_text(R, fHdr, L_BREAKER[lg], FLAT, 255, 120, 70, gap);
-            if (r == MR_DEADLY) col_text(R, fHdr, L_DEADLY[lg], FLAT, 255, 120, 70, gap);
-            if (r == MR_IDIOT) col_text(R, fHdr, L_IDIOT[lg], FLAT, 255, 120, 70, gap);
+            if (r == MR_CHAIN) col_text(R, fHdr, L_CHAIN[lg], FLAT, 225, 62, 40, gap);
+            if (r == MR_BREAKER) col_text(R, fHdr, L_BREAKER[lg], FLAT, 225, 62, 40, gap);
+            if (r == MR_DEADLY) col_text(R, fHdr, L_DEADLY[lg], FLAT, 225, 62, 40, gap);
+            if (r == MR_IDIOT) col_text(R, fHdr, L_IDIOT[lg], FLAT, 225, 62, 40, gap);
             const char *sub = r == MR_CHAIN ? L_OPEN[lg] : r == MR_CHAIN20 ? L_20[lg] : r == MR_CHAIN40 ? L_40[lg] : NULL;
             char line[128];
             if (sub && mv[i].name) snprintf(line, sizeof line, "%s: %s", sub, mv[i].name);

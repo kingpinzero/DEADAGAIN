@@ -37,8 +37,10 @@ add_custom_command(
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/bin2c.py ${GEN_DIR}/fonts.c
           font_title=${CMAKE_SOURCE_DIR}/res/fonts/Anton-Regular.ttf
           font_body=${CMAKE_SOURCE_DIR}/res/fonts/BarlowSemiCondensed-SemiBold.ttf
+          font_gothic=${CMAKE_SOURCE_DIR}/res/fonts/PirataOne-Regular.ttf
   DEPENDS ${CMAKE_SOURCE_DIR}/tools/bin2c.py ${CMAKE_SOURCE_DIR}/res/fonts/Anton-Regular.ttf
           ${CMAKE_SOURCE_DIR}/res/fonts/BarlowSemiCondensed-SemiBold.ttf
+          ${CMAKE_SOURCE_DIR}/res/fonts/PirataOne-Regular.ttf
   COMMENT "Embedding fonts"
   VERBATIM)
 list(APPEND GEN_SOURCES ${GEN_DIR}/fonts.c)

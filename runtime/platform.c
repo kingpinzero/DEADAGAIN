@@ -131,7 +131,7 @@ static void script_step(void)
 
 static void update_title(void)
 {
-    if (win) SDL_SetWindowTitle(win, "Pray for Death   [F1 settings]");
+    if (win) SDL_SetWindowTitle(win, "Pray for Death: Dead Again   [F1 settings]");
 }
 
 static void events(void)

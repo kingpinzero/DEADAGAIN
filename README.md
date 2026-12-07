@@ -1,4 +1,6 @@
-# Pray for Death — static recompilation
+# Pray for Death: Dead Again
+
+*A remaster of Pray for Death made by static recompilation.*
 
 A native port of **Pray for Death** (Lightshock Software / Virgin Interactive, 1996),
 the DOS 3D-rendered fighting game, built by *statically recompiling* the original
@@ -129,7 +131,9 @@ What exists so far:
   The shader is a port of the one of *SSF2T DOS Edition Remastered*.
 * **Settings menu** (`runtime/menu.c`, F1). Same look as the SSF2T remaster's
   menu, drawn at the window's resolution with stb_truetype and two OFL fonts
-  (Anton, Barlow Semi Condensed, in `res/fonts`, embedded at build time).
+  (Anton, Barlow Semi Condensed and the gothic Pirata One, in `res/fonts`,
+  embedded at build time). The look follows the game: blood-red gothic
+  lettering like its own "Ready to Die", bone frames, embers.
 * **HD sprites** (`runtime/hd.c`, `tools/pfd-hd`): an experiment, shelved and
   not in the menu or the builds. Sprites captured from the game's blitter were
   upscaled (Scale4x or Real-ESRGAN) and drawn back over the frame through an
