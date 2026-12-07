@@ -129,11 +129,15 @@ What exists so far:
   glow and vignette, over the original pixels or their 2xBR-smoothed version
   (`runtime/scale_xbr.c`). Aspect 4:3, 4:3 in integer multiples, or stretched.
   The shader is a port of the one of *SSF2T DOS Edition Remastered*.
-* **Settings menu** (`runtime/menu.c`, F1). Same look as the SSF2T remaster's
-  menu, drawn at the window's resolution with stb_truetype and two OFL fonts
+* **Settings menu** (`runtime/menu.c`, F1). Drawn at the window's resolution
+  with stb_truetype and three OFL fonts
   (Anton, Barlow Semi Condensed and the gothic Pirata One, in `res/fonts`,
   embedded at build time). The look follows the game: blood-red gothic
   lettering like its own "Ready to Die", bone frames, embers.
+* **Icon** (`res/icon`): an original bone skull with burning eyes over a wall
+  of fire, drawn procedurally by `tools/make_icon.py` (simplified drawing for
+  the 16-32 px sizes). On Windows it is the exe's resource (`pfd.rc`, with the
+  version info); everywhere it is also the window icon (embedded PNG).
 * **HD sprites** (`runtime/hd.c`, `tools/pfd-hd`): an experiment, shelved and
   not in the menu or the builds. Sprites captured from the game's blitter were
   upscaled (Scale4x or Real-ESRGAN) and drawn back over the frame through an

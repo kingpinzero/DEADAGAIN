@@ -31,23 +31,31 @@ add_custom_command(
   COMMENT "Recompiling PRAY.EXE to C"
   VERBATIM)
 
-# Fonts of the settings menu (SIL Open Font License, see res/fonts)
+# Fonts of the settings menu (SIL Open Font License, see res/fonts) and the window icon
 add_custom_command(
   OUTPUT ${GEN_DIR}/fonts.c
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/bin2c.py ${GEN_DIR}/fonts.c
           font_title=${CMAKE_SOURCE_DIR}/res/fonts/Anton-Regular.ttf
           font_body=${CMAKE_SOURCE_DIR}/res/fonts/BarlowSemiCondensed-SemiBold.ttf
           font_gothic=${CMAKE_SOURCE_DIR}/res/fonts/PirataOne-Regular.ttf
+          icon_png=${CMAKE_SOURCE_DIR}/res/icon/pfd_icon.png
   DEPENDS ${CMAKE_SOURCE_DIR}/tools/bin2c.py ${CMAKE_SOURCE_DIR}/res/fonts/Anton-Regular.ttf
           ${CMAKE_SOURCE_DIR}/res/fonts/BarlowSemiCondensed-SemiBold.ttf
           ${CMAKE_SOURCE_DIR}/res/fonts/PirataOne-Regular.ttf
-  COMMENT "Embedding fonts"
+          ${CMAKE_SOURCE_DIR}/res/icon/pfd_icon.png
+  COMMENT "Embedding fonts and the window icon"
   VERBATIM)
 list(APPEND GEN_SOURCES ${GEN_DIR}/fonts.c)
 
 file(GLOB RUNTIME_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/runtime/*.c)
 
-add_executable(PrayForDeath WIN32 ${RUNTIME_SOURCES} ${GEN_SOURCES})
+# Program icon (res/icon, drawn by tools/make_icon.py) and version info for the exe.
+if(WIN32)
+  enable_language(RC)
+  set(WIN_RESOURCES ${CMAKE_SOURCE_DIR}/res/icon/pfd.rc)
+endif()
+
+add_executable(PrayForDeath WIN32 ${RUNTIME_SOURCES} ${GEN_SOURCES} ${WIN_RESOURCES})
 target_include_directories(PrayForDeath PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/third_party ${GEN_DIR})
 target_link_libraries(PrayForDeath PRIVATE SDL2::SDL2main SDL2::SDL2)
 if(NOT WIN32)

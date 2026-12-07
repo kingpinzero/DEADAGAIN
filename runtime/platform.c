@@ -435,6 +435,22 @@ static Uint32 tick_cb(Uint32 interval, void *p) { (void)p; rt_pending = 1; retur
 void plat_sleep_us(uint64_t us) { SDL_Delay((Uint32)(us / 1000)); }
 uint64_t plat_ticks_us(void) { return (SDL_GetPerformanceCounter() - t0) * 1000000ull / SDL_GetPerformanceFrequency(); }
 
+/* Window icon: the 256x256 PNG of res/icon (embedded by bin2c). On Windows the
+   exe also carries pfd.ico as a resource, for Explorer and the taskbar. */
+extern const unsigned char icon_png[];
+extern const size_t icon_png_size;
+extern unsigned char *stbi_load_from_memory(const unsigned char *, int, int *, int *, int *, int);
+extern void stbi_image_free(void *);
+static void set_window_icon(void)
+{
+    int w, h, n;
+    unsigned char *px = stbi_load_from_memory(icon_png, (int)icon_png_size, &w, &h, &n, 4);
+    if (!px) return;
+    SDL_Surface *s = SDL_CreateRGBSurfaceWithFormatFrom(px, w, h, 32, w * 4, SDL_PIXELFORMAT_RGBA32);
+    if (s) { SDL_SetWindowIcon(win, s); SDL_FreeSurface(s); }
+    stbi_image_free(px);
+}
+
 void plat_init(int hl)
 {
     headless = hl;
@@ -464,6 +480,7 @@ void plat_init(int hl)
         if (!ren) ren = SDL_CreateRenderer(win, -1, 0);
     }
     SDL_SetWindowMinimumSize(win, 320, 200);
+    set_window_icon();
     plat_audio_init();
     pad_init();
     settings_apply();
