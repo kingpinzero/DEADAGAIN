@@ -140,9 +140,15 @@ int lang_ins(const char *dosname, const char *hostpath, const uint8_t **data, ui
     int any = 0;
     for (int i = 0; i < nblocks && !any; i++) any = !strcasecmp(blocks[i].file, b);
     if (!any) return 0;
+    static int last_patch = -1;
+    if (last_patch != cfg.patch11) { nbuilt = 0; last_patch = cfg.patch11; }
     for (int i = 0; i < nbuilt; i++) if (!strcasecmp(built[i].file, b)) { *data = built[i].data; *size = built[i].size; return 1; }
 
-    uint32_t n; uint8_t *src = read_all(hostpath, &n);
+    /* the text of the 1.1 patch when it is there (patch11.c), else the game's */
+    int patch11_file(const char *, const uint8_t **, uint32_t *);
+    const uint8_t *pd; uint32_t n; uint8_t *src;
+    if (patch11_file(dosname, &pd, &n)) { src = malloc(n); memcpy(src, pd, n); }
+    else src = read_all(hostpath, &n);
     if (!src || n < 0xa0) { free(src); return 0; }
     /* the texts, split at '*' */
     int cnt = 1;

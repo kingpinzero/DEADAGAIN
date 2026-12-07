@@ -59,7 +59,7 @@ static void act_defaults(void)
     settings_t d = { .aspect = 0, .filter = 1, .scanline = 50, .curvature = 30, .mask = 1, .glow = 1, .vignette = 1, .vsync = 1,
                      .widescreen = 0, .xbr = 1, .hd = 1, .music = 100, .sound = 100,
                      .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 11, .move_r2 = 12,
-                     .panels = 1, .art = "pray_for_death_panels.png" };
+                     .panels = 1, .art = "pray_for_death_panels.png", .patch11 = 1 };
     cfg = d; cfg.fullscreen = fs; cfg.lang = lang; art_scan();
     snprintf(msg, sizeof msg, "Defaults restored");
 }
@@ -124,6 +124,7 @@ static const item_t items_audio[] = {
 static const item_t items_system[] = {
     { IT_HDR, "Language" },
     { IT_CHOICE, "Game texts (taunts, cards, endings)", &cfg.lang, CHOICES(c_lang) },
+    { IT_CHOICE, "Official 1.1 patch texts (patch folder)", &cfg.patch11, CHOICES(c_noyes) },
     { IT_HDR, "General" },
     { IT_ACTION, "Restore defaults", .action = act_defaults },
     { IT_ACTION, "Restart the game", .action = act_restart },
@@ -412,7 +413,13 @@ int menu_render(uint32_t *out, int W, int H)
         snprintf(coll, sizeof coll, "Collecting sprites: %d new this session, in %s", sprites_dumped, remaster_dump_dir());
         help = coll;
     }
-    if (!msg[0] && tab == TAB_SYSTEM && cfg.lang == 1) {
+    int patch11_available(void);
+    if (!msg[0] && tab == TAB_SYSTEM && sel >= 0 && sel < tabs[tab].n && tabs[tab].it[sel].val == &cfg.patch11) {
+        int n = patch11_available();
+        if (n) snprintf(coll, sizeof coll, "1.1 patch found: %d corrected text files (English) used instead of the 1.0 ones", n);
+        else snprintf(coll, sizeof coll, "Put the official patch P4DEATH1.ZIP (or its files) in a folder named patch next to the game");
+        help = coll;
+    } else if (!msg[0] && tab == TAB_SYSTEM && cfg.lang == 1) {
         int n = lang_available();
         if (n) snprintf(coll, sizeof coll, "Italiano: %d texts from lang/it.txt (shown the next time the game loads them)", n);
         else snprintf(coll, sizeof coll, "Italiano: lang/it.txt not found next to PRAY.EXE: texts stay in English");

@@ -229,3 +229,15 @@ font shrinks when needed). The moves are read from the fighter's `.WCF` file
 `artwork/pray_for_death_panels.png` is original, drawn by
 `tools/make_artwork.py` (procedural: no image from the game); its frames are
 where the panels go (see `runtime/panels.inc`).
+
+## The official 1.1 patch
+
+The recompilation is made from `PRAY.EXE` 1.0 (the version sold today). The
+official 1.1 patch (`P4DEATH1.ZIP`, July 1996) replaces whole files: a rebuilt
+`PRAY.EXE` (not usable here: the recompiled code is the 1.0 one) and ten
+English text files with corrections. When the patch is in a folder named
+`patch` next to `PRAY.EXE` (or one or two folders up, or next to the
+executable), as the zip or its extracted files, the game reads those texts
+instead of its own and fixes the one move name the new executable changes
+("Glory of Rah"). Nothing of the patch is part of this project; F1 > System >
+Official 1.1 patch texts turns it off. See `runtime/patch11.c`.
