@@ -205,6 +205,12 @@ this repository, one `[FILE.INS n]` block per text, with instructions at the
 top: anyone can correct them or start a new language with a text editor, and
 the game reloads the file while it runs. Contributions are welcome.
 
+These are fan translations: the files hold only the translated sentences and
+the number of the text they replace, never the game's original text, which is
+read from your own copy of the game (you need one, as for the executable).
+To start a new language, the game can write the English texts of your copy to
+`lang/en.txt` in the same format, as the base to translate from.
+
 Limits of the game's font: accented letters are mapped to the code page 437
 glyphs it has (à â ä ç é è ê ë î ï ì ô ö ò û ù ü á í ó ú ñ ¿ ¡). It has no
 uppercase accented letters, no Ç and no ã / õ: those are written without
