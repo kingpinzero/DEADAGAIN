@@ -57,7 +57,7 @@ static void act_defaults(void)
 {
     int fs = cfg.fullscreen, lang = cfg.lang;
     settings_t d = { .aspect = 0, .filter = 1, .scanline = 50, .curvature = 30, .mask = 1, .glow = 1, .vignette = 1, .vsync = 1,
-                     .widescreen = 0, .xbr = 1, .hd = 1, .music = 100, .sound = 100,
+                     .widescreen = 0, .xbr = 1, .hd = 0, .music = 100, .sound = 100,
                      .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 11, .move_r2 = 12,
                      .panels = 1, .art = "pray_for_death_panels.png", .patch11 = 1 };
     cfg = d; cfg.fullscreen = fs; cfg.lang = lang; art_scan();
@@ -100,8 +100,6 @@ static item_t items_remaster[] = {
     { IT_HDR, "Graphics" },
     { IT_CHOICE, "Picture (F2)", &cfg.classic, CHOICES(c_picture) },
     { IT_CHOICE, "Pixel art smoothing (2xBR)", &cfg.xbr, CHOICES(c_noyes) },
-    { IT_CHOICE, "HD sprites (hd folder)", &cfg.hd, CHOICES(c_noyes) },
-    { IT_CHOICE, "Collect sprites for HD (dump folder)", &cfg.collect, CHOICES(c_noyes) },
     { IT_HDR, "Diagnostics" },
     { IT_CHOICE, "Sprite boxes (F4)", &show_drawlist, CHOICES(c_noyes) },
 };

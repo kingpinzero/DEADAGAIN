@@ -56,7 +56,7 @@ DOSBox bundles); otherwise set `PFD_CUE=/path/to/image.cue`.
 
 | Key | |
 |---|---|
-| F1 | settings menu (the game pauses): display, filters, widescreen, HD sprites, volumes, restart |
+| F1 | settings menu (the game pauses): display, filters, widescreen, artwork and move panels, pads, volumes, game texts, restart |
 | F2 | classic ↔ remastered picture (any time, also mid-fight) |
 | F3 | next filter: sharp, smooth, scanlines, CRT |
 | F4 | show the draw list (what the game drew this frame: fighters, HUD, foreground) |
@@ -130,18 +130,12 @@ What exists so far:
 * **Settings menu** (`runtime/menu.c`, F1). Same look as the SSF2T remaster's
   menu, drawn at the window's resolution with stb_truetype and two OFL fonts
   (Anton, Barlow Semi Condensed, in `res/fonts`, embedded at build time).
-* **HD sprites** (`runtime/hd.c`, `tools/hd_sprites.py (or the `PrayForDeath-HD` program built alongside the game: run it next to the exe, it reads `dump/`, uses Real-ESRGAN ncnn if its folder sits next to it, else Scale4x, and writes `hd/`)`). Turn on F1 > Remaster >
-  Collect sprites (or set `PFD_DUMP_SPRITES=<folder>`): every new sprite is saved
-  to `dump` next to the game, drawn by the game's own
-  blitter. `tools/hd_sprites.py <folder> <game>/hd [--upscaler CMD]` makes 4x
-  versions (built-in Scale4x, or any external upscaler such as Real-ESRGAN)
-  and stores them as colour *indices* plus alpha, so that the game's palette
-  fades, flashes and lighting tables still apply: each frame the original's
-  indices are compared with what the game wrote, which gives the remapping.
-  The presenter draws the HD layer at 4x over the picture, following an owner
-  map (which draw-list item put each pixel there, taken by comparing the target
-  before and after every draw), so the stacking of the original frame is kept.
-  The HD files come from the user's copy of the game and stay with them.
+* **HD sprites** (`runtime/hd.c`, `tools/pfd-hd`): an experiment, shelved and
+  not in the menu or the builds. Sprites captured from the game's blitter were
+  upscaled (Scale4x or Real-ESRGAN) and drawn back over the frame through an
+  owner map; the game's palette tricks and its arenas, composed from pieces,
+  kept breaking the result. The code stays for whoever wants to pick it up
+  (`PFD_DUMP_SPRITES=<folder>`, `PFD_HD=<folder>`).
 * **Gamepads** (`runtime/pad.c`). SDL GameController (XInput, DirectInput,
   PlayStation, Switch); a pad presses its player's own keys from the game's
   key table. L1/R1/L2/R2 play a move in one press: the game loads each

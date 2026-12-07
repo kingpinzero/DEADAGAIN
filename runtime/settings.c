@@ -6,7 +6,7 @@
 settings_t cfg = {
     .fullscreen = 0, .aspect = 0, .filter = 1, .scanline = 50, .curvature = 30,
     .mask = 1, .glow = 1, .vignette = 1, .vsync = 1,
-    .widescreen = 0, .xbr = 1, .hd = 1, .music = 100, .sound = 100, .classic = 0, .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 11, .move_r2 = 12,
+    .widescreen = 0, .xbr = 1, .hd = 0, .music = 100, .sound = 100, .classic = 0, .pad1 = 1, .pad2 = 2, .move_l1 = 1, .move_r1 = 2, .move_l2 = 11, .move_r2 = 12,
     .panels = 1, .art = "pray_for_death_panels.png", .patch11 = 1,
 };
 
@@ -24,7 +24,7 @@ static const struct { const char *key; int *val; int lo, hi; } keys[] = {
     { "fullscreen", &cfg.fullscreen, 0, 1 }, { "aspect", &cfg.aspect, 0, 2 }, { "filter", &cfg.filter, 0, 3 },
     { "scanlines", &cfg.scanline, 0, 100 }, { "curvature", &cfg.curvature, 0, 100 }, { "mask", &cfg.mask, 0, 1 },
     { "glow", &cfg.glow, 0, 1 }, { "vignette", &cfg.vignette, 0, 1 }, { "vsync", &cfg.vsync, 0, 1 },
-    { "widescreen", &cfg.widescreen, 0, 2 }, { "xbr", &cfg.xbr, 0, 1 }, { "hd_sprites", &cfg.hd, 0, 1 }, { "collect_sprites", &cfg.collect, 0, 1 }, { "music", &cfg.music, 0, 100 },
+    { "widescreen", &cfg.widescreen, 0, 2 }, { "xbr", &cfg.xbr, 0, 1 }, { "music", &cfg.music, 0, 100 },
     { "sound", &cfg.sound, 0, 100 }, { "classic", &cfg.classic, 0, 1 },
     { "pad1", &cfg.pad1, 0, 2 }, { "pad2", &cfg.pad2, 0, 2 },
     { "pad_l1", &cfg.move_l1, 0, 12 }, { "pad_r1", &cfg.move_r1, 0, 12 }, { "pad_l2", &cfg.move_l2, 0, 12 }, { "pad_r2", &cfg.move_r2, 0, 12 },
