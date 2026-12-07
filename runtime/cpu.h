@@ -9,6 +9,15 @@
 #pragma once
 #include <stdint.h>
 #include <string.h>
+#ifdef __TINYC__
+/* TinyCC has no GCC bit builtins: portable versions (bsr/bsf, parity flag) */
+static inline int pfd_clz(uint32_t v) { int n = 0; if (!v) return 32; while (!(v & 0x80000000u)) { v <<= 1; n++; } return n; }
+static inline int pfd_ctz(uint32_t v) { int n = 0; if (!v) return 32; while (!(v & 1)) { v >>= 1; n++; } return n; }
+static inline int pfd_parity(uint32_t v) { v ^= v >> 16; v ^= v >> 8; v ^= v >> 4; v ^= v >> 2; v ^= v >> 1; return v & 1; }
+#define __builtin_clz pfd_clz
+#define __builtin_ctz pfd_ctz
+#define __builtin_parity pfd_parity
+#endif
 
 #ifdef __cplusplus
 extern "C" {
