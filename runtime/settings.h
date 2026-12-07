@@ -20,6 +20,7 @@ typedef struct {
     int panels;       /* move panels at the sides: 0 off, 1 player 1, 2 player 2 (panels.inc) */
     char art[128];    /* artwork file in the folder artwork, "none" = off */
     int patch11;      /* texts of the official 1.1 patch when it is in a folder "patch" (patch11.c) */
+    int ch_health, ch_credits, ch_speed, ch_portable, ch_toon, ch_pause, ch_time, ch_onehit;   /* cheats.c */
     int lang;         /* game texts: 0 English (the original), 1 Italiano (lang/it.txt, lang.c) */
 } settings_t;
 

@@ -28,7 +28,7 @@ static const struct { const char *key; int *val; int lo, hi; } keys[] = {
     { "sound", &cfg.sound, 0, 100 }, { "classic", &cfg.classic, 0, 1 },
     { "pad1", &cfg.pad1, 0, 2 }, { "pad2", &cfg.pad2, 0, 2 },
     { "pad_l1", &cfg.move_l1, 0, 12 }, { "pad_r1", &cfg.move_r1, 0, 12 }, { "pad_l2", &cfg.move_l2, 0, 12 }, { "pad_r2", &cfg.move_r2, 0, 12 },
-    { "game_texts", &cfg.lang, 0, 1 }, { "patch_1_1_texts", &cfg.patch11, 0, 1 }, { "move_panels", &cfg.panels, 0, 2 },
+    { "game_texts", &cfg.lang, 0, 1 }, { "cheat_health", &cfg.ch_health, 0, 3 }, { "cheat_continues", &cfg.ch_credits, 0, 1 }, { "cheat_speed", &cfg.ch_speed, 0, 2 }, { "cheat_portable", &cfg.ch_portable, 0, 1 }, { "cheat_toon", &cfg.ch_toon, 0, 1 }, { "cheat_pause_game", &cfg.ch_pause, 0, 1 }, { "cheat_clock", &cfg.ch_time, 0, 1 }, { "cheat_one_hit", &cfg.ch_onehit, 0, 2 }, { "patch_1_1_texts", &cfg.patch11, 0, 1 }, { "move_panels", &cfg.panels, 0, 2 },
 };
 
 static void ini_path(char *out, size_t n)

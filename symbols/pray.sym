@@ -153,5 +153,7 @@ func 252a0 fight_flip               show a fight frame: present_frame, or a scre
 hook 252a0 fight_flip
 func 76bb1 arena_draw_background    (frames, dest, camera): decode the pre-rendered view for the camera position
 hook 76bb1 arena_draw_background
+hook 26000 fighter_load
+hook 3ca90 main_menu
 data 9c564 arena_frames             loaded arena: offset table + one compressed 320x200 view per camera position
 data 91d42 camera_position          index of the arena view to draw (signed byte)

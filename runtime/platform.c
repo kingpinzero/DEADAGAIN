@@ -170,10 +170,12 @@ void plat_toggle_menu(void)
     for (int c = 1; c < 0x59; c++) kbd_push((uint8_t)(c | 0x80));
 }
 
+void cheats_apply(void);
 void plat_pump(void)
 {
     script_step();
     pad_update();
+    cheats_apply();
     if (headless) return;
     events();
     /* the game is paused while the menu is open */

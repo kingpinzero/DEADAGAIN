@@ -7,6 +7,7 @@
  * (platform.c) can then use the draw list to know what is on screen. */
 #include "runtime.h"
 #include "remaster.h"
+#include <SDL.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -161,8 +162,10 @@ static void remaster_flip(uint32_t backbuf, uint32_t shown)
  * end the back buffer already holds the next frame's arena), the picture as
  * shown is put in the middle of the canvas at its end. */
 static int in_fight_flip, fight_fx_shown, fight_zoom;
+uint32_t fight_flip_ticks;     /* SDL ticks of the last fight frame (cheats.c) */
 void hook_fight_flip(void)
 {
+    fight_flip_ticks = SDL_GetTicks();
     in_fight_flip = 1; fight_fx_shown = 0;
     if (remaster_quiet) return;
     uint32_t backbuf = RD32(A(0x9cc44));

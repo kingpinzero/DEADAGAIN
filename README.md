@@ -235,3 +235,17 @@ executable), as the zip or its extracted files, the game reads those texts
 instead of its own and fixes the one move name the new executable changes
 ("Glory of Rah"). Nothing of the patch is part of this project; F1 > System >
 Official 1.1 patch texts turns it off. See `runtime/patch11.c`.
+
+## Cheats
+
+The game has eleven cheat codes typed during the credits, some of them never
+documented (the developers' own, in Italian and Roman dialect). F1 > Cheats
+turns them on directly: infinite health for player 1 or both
+(MENACHENONMIDOLE, VOLEMOSEBBENE), infinite continues (ETERNALCOINS), a faster
+game (SENDMEFASTER), underwater mode (BLOOBABLOOBA), the fight on a handheld
+console (NEEDNOBATTERIES), toon sounds (TOONSOUND), Pong in the pause
+(YEOLDEGAME) and Pain and Death in the select screen (GREATWHITEGUY,
+WIZARDRULES, saved by the game in PRAY.DEF). The remaster adds infinite health
+for player 2 alone, a stopped clock and a knock-out at the first hit. The
+handheld and underwater modes load their backgrounds from the CD. See
+`runtime/cheats.c` for the addresses.

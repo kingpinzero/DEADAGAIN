@@ -22,8 +22,8 @@ static int dirty = 1, tab, sel, top;
 static char msg[128];
 
 /* ------------------------------------------------------------- strings */
-enum { TAB_VIDEO, TAB_REMASTER, TAB_CONTROLS, TAB_AUDIO, TAB_SYSTEM, TAB_COUNT };
-static const char *tab_names[TAB_COUNT] = { "Video", "Remaster", "Controls", "Audio", "System" };
+enum { TAB_VIDEO, TAB_REMASTER, TAB_CONTROLS, TAB_AUDIO, TAB_CHEATS, TAB_SYSTEM, TAB_COUNT };
+static const char *tab_names[TAB_COUNT] = { "Video", "Remaster", "Controls", "Audio", "Cheats", "System" };
 static const char *s_title = "SETTINGS";
 static const char *s_help = "Tab: section      Up/Down: select      Left/Right: change      Enter: confirm      F1/Esc: close";
 #define T(s) (s)
@@ -119,6 +119,28 @@ static const item_t items_audio[] = {
     { IT_PERC, "Music (CD)", &cfg.music },
     { IT_PERC, "Sound effects", &cfg.sound },
 };
+static const char *const c_health[] = { "Off", "Player 1", "Player 2", "Both" };
+static const char *const c_speed[] = { "Normal", "Faster (SENDMEFASTER)", "Underwater (BLOOBABLOOBA)" };
+static const char *const c_onehit[] = { "Off", "Player 1's hits", "Everyone's hits" };
+static void act_unlock(void)
+{
+    int cheats_unlock(void);
+    if (cheats_unlock()) snprintf(msg, sizeof msg, "Pain and Death are now in the select screen (saved by the game in PRAY.DEF)");
+    else snprintf(msg, sizeof msg, "Pain and Death unlocked for this session (PRAY.DEF not found: start a game once first)");
+}
+static const item_t items_cheats[] = {
+    { IT_HDR, "The game's own cheats (credits codes, some never documented)" },
+    { IT_CHOICE, "Infinite health (MENACHENONMIDOLE, VOLEMOSEBBENE)", &cfg.ch_health, CHOICES(c_health) },
+    { IT_CHOICE, "Infinite continues (ETERNALCOINS)", &cfg.ch_credits, CHOICES(c_noyes) },
+    { IT_CHOICE, "Game speed", &cfg.ch_speed, CHOICES(c_speed) },
+    { IT_CHOICE, "Handheld console mode (NEEDNOBATTERIES)", &cfg.ch_portable, CHOICES(c_noyes) },
+    { IT_CHOICE, "Toon sounds (TOONSOUND)", &cfg.ch_toon, CHOICES(c_noyes) },
+    { IT_CHOICE, "Pong in the pause, P key (YEOLDEGAME)", &cfg.ch_pause, CHOICES(c_noyes) },
+    { IT_ACTION, "Unlock Pain and Death (GREATWHITEGUY, WIZARDRULES)", .action = act_unlock },
+    { IT_HDR, "Remaster" },
+    { IT_CHOICE, "Stop the clock", &cfg.ch_time, CHOICES(c_noyes) },
+    { IT_CHOICE, "Knock-out at the first hit", &cfg.ch_onehit, CHOICES(c_onehit) },
+};
 static const item_t items_system[] = {
     { IT_HDR, "Language" },
     { IT_CHOICE, "Game texts (taunts, cards, endings)", &cfg.lang, CHOICES(c_lang) },
@@ -130,7 +152,7 @@ static const item_t items_system[] = {
 };
 static const struct { const item_t *it; int n; } tabs[TAB_COUNT] = {
     { CHOICES(items_video) }, { CHOICES(items_remaster) },
-    { CHOICES(items_controls) }, { CHOICES(items_audio) }, { CHOICES(items_system) },
+    { CHOICES(items_controls) }, { CHOICES(items_audio) }, { CHOICES(items_cheats) }, { CHOICES(items_system) },
 };
 
 static void first_selectable(void)
