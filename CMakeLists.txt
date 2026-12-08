@@ -97,3 +97,42 @@ endif()
 set_source_files_properties(${GEN_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;-O1")
 
 # tools/pfd-hd (HD sprites from captured sprites) is a shelved experiment, not built.
+
+# DeadAgain-Setup (setup/): finds the game in the user's CD image or folder,
+# installs it, translates PRAY.EXE with the C recompiler (tools/recomp) and puts
+# DeadAgain next to it. Built with PFD_JIT; needs capstone 5.0 and the
+# libtcc1.a for the target (and, for Windows, TinyCC's msvcrt.def/kernel32.def).
+if(PFD_JIT)
+  set(CAPSTONE_INCLUDE "" CACHE PATH "capstone 5.0 include dir")
+  set(CAPSTONE_LIB "" CACHE FILEPATH "libcapstone.a for the target")
+  set(TCC_LIBTCC1 "" CACHE FILEPATH "libtcc1.a for the target")
+  set(TCC_WIN32_LIB "" CACHE PATH "TinyCC win32/lib (msvcrt.def, kernel32.def)")
+  set(SETUP_BLOBS
+      sym_pray=${CMAKE_SOURCE_DIR}/symbols/pray.sym
+      sym_pray11=${CMAKE_SOURCE_DIR}/symbols/pray11.sym
+      sym_pray11_map=${CMAKE_SOURCE_DIR}/symbols/pray11.map
+      tcc_libtcc1=${TCC_LIBTCC1}
+      icon_png=${CMAKE_SOURCE_DIR}/res/icon/pfd_icon.png
+      font_body=${CMAKE_SOURCE_DIR}/res/fonts/BarlowSemiCondensed-SemiBold.ttf
+      font_gothic=${CMAKE_SOURCE_DIR}/res/fonts/PirataOne-Regular.ttf)
+  if(WIN32)
+    list(APPEND SETUP_BLOBS tcc_msvcrt_def=${TCC_WIN32_LIB}/msvcrt.def tcc_kernel32_def=${TCC_WIN32_LIB}/kernel32.def)
+  endif()
+  add_custom_command(
+    OUTPUT ${GEN_DIR}/setup_blobs.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/bin2c.py ${GEN_DIR}/setup_blobs.c ${SETUP_BLOBS}
+    DEPENDS ${CMAKE_SOURCE_DIR}/tools/bin2c.py ${CMAKE_SOURCE_DIR}/symbols/pray.sym ${CMAKE_SOURCE_DIR}/symbols/pray11.sym
+            ${CMAKE_SOURCE_DIR}/symbols/pray11.map ${TCC_LIBTCC1}
+    VERBATIM)
+  file(GLOB SETUP_SOURCES ${CMAKE_SOURCE_DIR}/setup/*.c)
+  add_executable(DeadAgainSetup WIN32 ${SETUP_SOURCES} ${CMAKE_SOURCE_DIR}/tools/recomp/recomp.c ${GEN_DIR}/setup_blobs.c ${WIN_RESOURCES})
+  set_target_properties(DeadAgainSetup PROPERTIES OUTPUT_NAME DeadAgain-Setup)
+  target_compile_definitions(DeadAgainSetup PRIVATE PFD_RECOMP_LIB)
+  target_include_directories(DeadAgainSetup PRIVATE ${CMAKE_SOURCE_DIR}/third_party ${CAPSTONE_INCLUDE})
+  target_link_libraries(DeadAgainSetup PRIVATE SDL2::SDL2main SDL2::SDL2 ${CAPSTONE_LIB})
+  if(WIN32)
+    target_link_libraries(DeadAgainSetup PRIVATE comdlg32 ole32 shell32 uuid)
+  else()
+    target_link_libraries(DeadAgainSetup PRIVATE m)
+  endif()
+endif()

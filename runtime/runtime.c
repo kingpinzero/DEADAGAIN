@@ -439,7 +439,7 @@ static const char *find_cue(const char *dir)
 {
     static char buf[1200];
     if (getenv("PFD_CUE")) return getenv("PFD_CUE");
-    const char *sub[] = { "/../cd/pray4death.cue", "/../pray4death.cue", "/pray4death.cue", "/../cd/PRAY4DEATH.CUE", "/../PrayForDeath.cue", NULL };
+    const char *sub[] = { "/cd/pray4death.cue", "/../cd/pray4death.cue", "/../pray4death.cue", "/pray4death.cue", "/../cd/PRAY4DEATH.CUE", "/../PrayForDeath.cue", NULL };
     for (int i = 0; sub[i]; i++) { snprintf(buf, sizeof buf, "%s%s", dir, sub[i]); if (file_exists(buf)) return buf; }
     snprintf(buf, sizeof buf, "%s/../cd/pray4death.cue", dir);
     return buf;

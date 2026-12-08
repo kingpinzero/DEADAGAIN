@@ -30,7 +30,8 @@ void cd_init(const char *cue)
     fclose(f);
     /* bin path is relative to the cue */
     char path[1200]; const char *sl = strrchr(cue, '/'); const char *bs = strrchr(cue, '\\'); if (bs > sl) sl = bs;
-    if (sl) snprintf(path, sizeof path, "%.*s/%s", (int)(sl - cue), cue, binname); else snprintf(path, sizeof path, "%s", binname);
+    int absolute = binname[0] == '/' || binname[0] == '\\' || (binname[0] && binname[1] == ':');   /* the setup may point at the user's image */
+    if (sl && !absolute) snprintf(path, sizeof path, "%.*s/%s", (int)(sl - cue), cue, binname); else snprintf(path, sizeof path, "%s", binname);
     bin = fopen(path, "rb");
     /* data track -> ISO9660 drive D: (PFD_ISO may point to a separate data-track image) */
     const char *iso = getenv("PFD_ISO");
