@@ -7,6 +7,13 @@
  * link-time addresses so that conventional memory (VGA, DOS buffers) stays free.
  */
 #pragma once
+#if defined(PFD_JIT_GUEST) && defined(_WIN32)
+/* on Windows libtcc links the runtime's symbols as DLL imports: variables
+   must say so (functions get a thunk) */
+#define PFD_DATA __declspec(dllimport)
+#else
+#define PFD_DATA
+#endif
 #ifdef PFD_JIT_GUEST
 /* compiled by libtcc inside the game (runtime/jit.c): no system headers */
 typedef signed char int8_t; typedef unsigned char uint8_t;
@@ -54,7 +61,7 @@ extern const char pfd_game_version[];
 #endif
 #define GA(orig)  A(pfd_gv(orig))
 
-extern uint8_t *MEM;
+extern PFD_DATA uint8_t *MEM;
 
 static inline uint8_t  RD8 (uint32_t a) { return MEM[a & MEM_MASK]; }
 static inline uint16_t RD16(uint32_t a) { uint16_t v; memcpy(&v, MEM + (a & MEM_MASK), 2); return v; }
@@ -68,7 +75,7 @@ static inline void WR64(uint32_t a, uint64_t v) { memcpy(MEM + (a & MEM_MASK), &
 /* ------------------------------------------------------------- registers */
 typedef union { uint32_t d; uint16_t w; struct { uint8_t l, h; } b; } reg_t;
 typedef struct { reg_t a, b, c, d, si, di, bp, sp; } regs_t;
-extern regs_t R;
+extern PFD_DATA regs_t R;
 
 #define EAX R.a.d
 #define EBX R.b.d
@@ -96,11 +103,11 @@ extern regs_t R;
 #define DH R.d.b.h
 
 enum { ES = 0, CS = 1, SS = 2, DS = 3, FS = 4, GS = 5 };
-extern uint16_t SEG[6];
-extern uint32_t SB[6];                   /* segment bases */
+extern PFD_DATA uint16_t SEG[6];
+extern PFD_DATA uint32_t SB[6];                   /* segment bases */
 void set_seg(int s, uint32_t sel);
 
-extern int DF, IFLAG;
+extern PFD_DATA int DF, IFLAG;
 
 /* ----------------------------------------------------------------- stack */
 static inline void PUSH32(uint32_t v) { ESP -= 4; WR32(ESP, v); }
@@ -154,7 +161,7 @@ enum {
 #define FLAGS32 FLOP(K_FLAGS,2)
 
 typedef struct { uint32_t op, a, b, r, c; } lazyflags_t;
-extern lazyflags_t FL;
+extern PFD_DATA lazyflags_t FL;
 #define SETF(o, A_, B_, R_)      do { FL.op = (o); FL.a = (A_); FL.b = (B_); FL.r = (R_); } while (0)
 #define SETFC(o, A_, B_, R_, C_) do { FL.op = (o); FL.a = (A_); FL.b = (B_); FL.r = (R_); FL.c = (C_); } while (0)
 
@@ -312,7 +319,7 @@ void ONCE_OUTSB(void); void ONCE_INSB(void); void ONCE_INSD(void); void ONCE_OUT
 void REP_OUTSB(void); void REP_INSB(void); void REP_INSW(void); void REP_OUTSW(void);
 
 /* --------------------------------------------------------------------- FPU */
-extern double FPU_ST[8]; extern int FPU_TOP; extern uint16_t FPU_CW, FPU_SW;
+extern PFD_DATA double FPU_ST[8]; extern PFD_DATA int FPU_TOP; extern PFD_DATA uint16_t FPU_CW, FPU_SW;
 #define ST(i) FPU_ST[(FPU_TOP + (i)) & 7]
 static inline void fpu_init(void) { FPU_TOP = 0; FPU_CW = 0x37f; FPU_SW = 0; }
 static inline void fpu_push(double v) { FPU_TOP = (FPU_TOP - 1) & 7; FPU_ST[FPU_TOP] = v; }
@@ -350,7 +357,7 @@ extern uint32_t shadow[4096]; extern int shadow_top; void shadow_mismatch(uint32
 #endif
 
 /* Interrupt/timer servicing at loop back-edges. */
-extern volatile int rt_pending;
+extern PFD_DATA volatile int rt_pending;
 void rt_service(void);
 #define POLL() do { if (rt_pending) rt_service(); } while (0)
 void rt_idle_wait(void);              /* sleep until the next timer interrupt is due */
