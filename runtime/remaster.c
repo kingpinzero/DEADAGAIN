@@ -48,7 +48,7 @@ int render_unclipped(const draw_item_t *d, uint8_t *pix, uint8_t *mask)
         PUSH32(0xdeadbeef);
         EBX = (uint32_t)x;                       /* the blitter reads EBX uninitialised in mode 0 */
         remaster_quiet = 1;
-        call_guest(A(0x26c10));
+        call_guest(GA(0x26c10));
         remaster_quiet = 0;
         if (pass == 0) memcpy(a, MEM + SCRATCH, 64000);
         else for (int i = 0; i < d->w * d->h; i++) {
@@ -168,23 +168,23 @@ void hook_fight_flip(void)
     fight_flip_ticks = SDL_GetTicks();
     in_fight_flip = 1; fight_fx_shown = 0;
     if (remaster_quiet) return;
-    uint32_t backbuf = RD32(A(0x9cc44));
+    uint32_t backbuf = RD32(GA(0x9cc44));
     remaster_flip(backbuf, backbuf);
     /* which way fight_flip will show the frame (same tests as the game);
      * the 8-corner quad is the shake when hit, the small picture a scene */
     int q[8];
-    if (RD8(A(0x91d37))) {                    /* the picture small in the middle */
+    if (RD8(GA(0x91d37))) {                    /* the picture small in the middle */
         static const int small[8] = { 0x77, 0x31, 0xc6, 0x31, 0xc6, 0x62, 0x77, 0x62 };
         memcpy(q, small, sizeof q);
-    } else if (RD8(A(0x91d38)) == 8) {        /* shake: corner offsets from a table */
+    } else if (RD8(GA(0x91d38)) == 8) {        /* shake: corner offsets from a table */
         int t[8];
-        for (int i = 0; i < 8; i++) t[i] = (int16_t)RD16(A(0x91d80) + RD8(A(0x99b70) + i) * 2);
+        for (int i = 0; i < 8; i++) t[i] = (int16_t)RD16(GA(0x91d80) + RD8(GA(0x99b70) + i) * 2);
         int z[8] = { -t[0], -t[1], 320 + t[2], -t[3], 320 + t[4], 200 + t[5], -t[6], 200 + t[7] };
         memcpy(q, z, sizeof q);
     } else {
         /* zoom (an option of the game): taken at the end, see ws_zoom */
-        fight_fx_shown = RD8(A(0xa8071)) != 0;
-        fight_zoom = (int32_t)RD32(A(0x9280c)) >> 8;
+        fight_fx_shown = RD8(GA(0xa8071)) != 0;
+        fight_zoom = (int32_t)RD32(GA(0x9280c)) >> 8;
         if (fight_fx_shown && fight_zoom > 0) frame_owner_valid = 0;
         return;
     }
@@ -195,7 +195,7 @@ void hook_fight_flip_exit(void)
 {
     in_fight_flip = 0;
     if (remaster_quiet) return;
-    uint32_t shown = RD32(A(0x9ca48));
+    uint32_t shown = RD32(GA(0x9ca48));
     for (int y = 0; y < 200; y++) memcpy(flip_frame + y * 320, MEM + ((shown + (uint32_t)y * 320) & MEM_MASK), 320);
     if (fight_fx_shown) ws_zoom(fight_zoom, flip_frame);
 }

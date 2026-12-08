@@ -34,8 +34,8 @@ static void unlock(void) { SDL_UnlockAudio(); }
 
 void g_sound_init(void)
 {
-    WR32(A(0xae4bc), 1);              /* driver handle */
-    WR32(A(0xa8570), 0xe016);         /* device id: "Sound Blaster 16" */
+    WR32(GA(0xae4bc), 1);              /* driver handle */
+    WR32(GA(0xa8570), 0xe016);         /* device id: "Sound Blaster 16" */
     /* HMI's timer system ran the PIT at 100 Hz; the game's own timer ISR (which
      * chains to HMI's) counts on that rate when sound is enabled */
     pit_divisor = 11932;

@@ -44,7 +44,7 @@ static int scancode_of(int p, int k)
 {
     if (k == 8) return 0x1c;
     if (k == 9) return 0x01;
-    return RD16(A(key_scan[p]) + 2 * k) & 0x7f;
+    return RD16(GA(key_scan[p]) + 2 * k) & 0x7f;
 }
 
 static void send(int p, int k, int down)
@@ -75,7 +75,7 @@ static int move_entry(int p, int m)
 {
     int nspecial = 0;
     for (int i = 0; i < 25; i++) {
-        uint32_t e = A(move_tab[p]) + 32 * i, n = RD32(e), id = RD32(e + 4);
+        uint32_t e = GA(move_tab[p]) + 32 * i, n = RD32(e), id = RD32(e + 4);
         if (n == 0 || n > 6) continue;
         if (is_special(id) && m >= M_SPECIAL1 && m <= M_SPECIAL6 && nspecial++ == m - M_SPECIAL1) return i;
         if ((m == M_CHAIN && id == 0x9090) || (m == M_CHAIN20 && id == 0x9091) || (m == M_CHAIN40 && id == 0x9092) ||
@@ -89,7 +89,7 @@ static int move_codes(int p, int m, uint32_t *codes)
 {
     int i = move_entry(p, m);
     if (i < 0) return 0;
-    uint32_t e = A(move_tab[p]) + 32 * i, n = RD32(e);
+    uint32_t e = GA(move_tab[p]) + 32 * i, n = RD32(e);
     for (uint32_t k = 0; k < n; k++) codes[k] = RD32(e + 8 + 4 * k);
     return (int)n;
 }
@@ -99,7 +99,7 @@ static const char *code_text(uint32_t c) { return moves_code_text(c); }
 
 static int entry_text(int p, int i, char *in, size_t n)
 {
-    uint32_t e = A(move_tab[p]) + 32 * i, k = RD32(e);
+    uint32_t e = GA(move_tab[p]) + 32 * i, k = RD32(e);
     size_t len = 0; in[0] = 0;
     if (k == 0 || k > 6) return 0;
     for (uint32_t j = 0; j < k; j++) len += (size_t)snprintf(in + len, n - len, "%s%s", j ? " " : "", code_text(RD32(e + 8 + 4 * j)));
@@ -111,7 +111,7 @@ static int has_named(int p, int f, int role, const char *inputs)
 {
     char in[48];
     for (int i = 0; i < 25; i++) {
-        uint32_t id = RD32(A(move_tab[p]) + 32 * i + 4);
+        uint32_t id = RD32(GA(move_tab[p]) + 32 * i + 4);
         if (moves_role(id) == role && entry_text(p, i, in, sizeof in) && !strcmp(in, inputs)) return 1;
     }
     (void)f;
@@ -138,14 +138,14 @@ int moves_panel_fighter(int p)
     if (p < 0 || p > 1) return -1;
     /* select screen: each player's cursor is kept twice (P1 0xb1210 / 0xb1248,
      * P2 0xb1244 / 0xb126c), with -1 at 0xb1220; out of VS mode P2's is -1 */
-    if ((int32_t)RD32(A(0xb1220)) == -1) {
-        int32_t p2 = (int32_t)RD32(A(0xb1244)), p2b = (int32_t)RD32(A(0xb126c));
+    if ((int32_t)RD32(GA(0xb1220)) == -1) {
+        int32_t p2 = (int32_t)RD32(GA(0xb1244)), p2b = (int32_t)RD32(GA(0xb126c));
         int p2ok = p2 == p2b && p2 >= 0 && p2 < 12;
         if (p == 0) {
-            int32_t c = (int32_t)RD32(A(0xb1210)), c2 = (int32_t)RD32(A(0xb1248));
+            int32_t c = (int32_t)RD32(GA(0xb1210)), c2 = (int32_t)RD32(GA(0xb1248));
             if (c == c2 && c >= 0 && c < 12 && (p2 == -1 || p2ok)) return last[p] = c;
         } else if (p2ok) {
-            int32_t c = (int32_t)RD32(A(0xb1210)), c2 = (int32_t)RD32(A(0xb1248));
+            int32_t c = (int32_t)RD32(GA(0xb1210)), c2 = (int32_t)RD32(GA(0xb1248));
             if (c == c2 && c >= 0 && c < 12) return last[p] = p2;
         }
     }
@@ -163,7 +163,7 @@ int pad_move_text(int p, int m, char *out, size_t n)
     char in[48]; size_t len = 0;
     for (int i = 0; i < k; i++) len += (size_t)snprintf(in + len, sizeof in - len, "%s%s", i ? " " : "", code_text(c[i]));
     int f = fighter_of(p);
-    int ent = move_entry(p, m); uint32_t id = ent >= 0 ? RD32(A(move_tab[p]) + 32 * ent + 4) : 0;
+    int ent = move_entry(p, m); uint32_t id = ent >= 0 ? RD32(GA(move_tab[p]) + 32 * ent + 4) : 0;
     const char *name = f >= 0 ? moves_name(f, moves_role(id), in) : NULL;
     if (name) snprintf(out, n, "%s   %s", name, in); else snprintf(out, n, "%s", in);
     return 1;
@@ -201,7 +201,7 @@ static void macro_run(int p, uint64_t now)
     if (q->phase == 0) {                      /* press the key that has this code now */
         q->macro_key = -1;
         for (int k = 0; k < 8; k++)
-            if (RD32(A(key_code[p]) + 12 * k) == q->codes[q->step]) { q->macro_key = k; break; }
+            if (RD32(GA(key_code[p]) + 12 * k) == q->codes[q->step]) { q->macro_key = k; break; }
         if (q->macro_key >= 0) send(p, q->macro_key, 1);
         q->phase = 1; q->next = now + 45000;
     } else {                                  /* release, next code */
@@ -283,7 +283,7 @@ static void fix_key_conflicts(void)
     static const char *const what[8] = { "up", "down", "left", "right", "attack 1", "attack 2", "attack 3", "attack 4" };
     for (int p = 0; p < 2; p++)
         for (int k = 0; k < 8; k++) {
-            uint32_t a = A(key_scan[p]) + 2 * k;
+            uint32_t a = GA(key_scan[p]) + 2 * k;
             int sc = RD16(a);
             if (sc != 0x19 && sc != 0x01 && sc != 0x1c) continue;
             int free_sc = 0x60 + p * 8 + k;   /* not on any keyboard */
@@ -304,7 +304,7 @@ static void rumble_hits(void)
     int cheats_in_game(void);
     int fight = cheats_in_game();
     for (int p = 0; p < 2; p++) {
-        int16_t h = fight ? (int16_t)RD16(A(hp_addr[p])) : -1;
+        int16_t h = fight ? (int16_t)RD16(GA(hp_addr[p])) : -1;
         if (h < 0 || h > 0x5b) { prev[p] = -1; continue; }
         if (prev[p] > 0 && h < prev[p] && cfg.rumble) {
             int dmg = prev[p] - h, ko = h == 0;

@@ -14,7 +14,7 @@ find_package(SDL2 REQUIRED)
 option(PFD_DEBUG_TRACE "Call tracing, shadow-stack checks and snapshot support" OFF)
 
 set(GEN_DIR ${CMAKE_BINARY_DIR}/gen)
-set(GEN_SOURCES ${GEN_DIR}/game_dispatch.c)
+set(GEN_SOURCES ${GEN_DIR}/game_dispatch.c ${GEN_DIR}/game_version.c)
 foreach(i RANGE 0 15)
   if(i LESS 10)
     list(APPEND GEN_SOURCES ${GEN_DIR}/game_0${i}.c)
@@ -27,7 +27,7 @@ file(GLOB TOOL_SOURCES ${CMAKE_SOURCE_DIR}/tools/*.py)
 add_custom_command(
   OUTPUT ${GEN_SOURCES} ${GEN_DIR}/game_funcs.h
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/recomp.py ${PRAY_EXE} ${GEN_DIR}
-  DEPENDS ${PRAY_EXE} ${TOOL_SOURCES} ${CMAKE_SOURCE_DIR}/symbols/pray.sym
+  DEPENDS ${PRAY_EXE} ${TOOL_SOURCES} ${CMAKE_SOURCE_DIR}/symbols/pray.sym ${CMAKE_SOURCE_DIR}/symbols/pray11.sym
   COMMENT "Recompiling PRAY.EXE to C"
   VERBATIM)
 

@@ -45,8 +45,8 @@ void hook_main_menu_exit(void) { }    /* the cheats as they were at the last cal
 
 static void flag(int on, int was, uint32_t a, uint8_t v_on, uint8_t v_off)
 {
-    if (on) { if (MEM[A(a)] != v_on) MEM[A(a)] = v_on; }
-    else if (was) MEM[A(a)] = v_off;
+    if (on) { if (MEM[GA(a)] != v_on) MEM[GA(a)] = v_on; }
+    else if (was) MEM[GA(a)] = v_off;
 }
 
 /* every frame, from the event pump */
@@ -56,8 +56,8 @@ void cheats_apply(void)
     /* health: the game's own flags for "player 1" and "both" */
     flag(c->ch_health == 1 || c->ch_health == 3, last.ch_health == 1 || last.ch_health == 3, 0x91d35, 1, 0);
     flag(c->ch_health == 3, last.ch_health == 3, 0x91d36, 1, 0);
-    if (c->ch_health == 1) MEM[A(0x91d36)] = 0;
-    if (c->ch_health == 2) { int16_t h = (int16_t)RD16(A(HP2)); if (h > 0 && h < FULL) WR16(A(HP2), FULL); }
+    if (c->ch_health == 1) MEM[GA(0x91d36)] = 0;
+    if (c->ch_health == 2) { int16_t h = (int16_t)RD16(GA(HP2)); if (h > 0 && h < FULL) WR16(GA(HP2), FULL); }
     flag(c->ch_credits, last.ch_credits, 0x91d34, 1, 0);
     /* the portable picture and the speed only in fights: the game's other
      * screens don't expect them (with them on from the start, the menus come
@@ -69,31 +69,31 @@ void cheats_apply(void)
     /* speed: ticks per frame */
     {
         static const uint8_t v[3] = { 4, 1, 8 };
-        if (c->ch_speed && fight) { if (MEM[A(0x91d38)] != v[c->ch_speed]) MEM[A(0x91d38)] = v[c->ch_speed]; }
-        else if (last.ch_speed && was_fight) MEM[A(0x91d38)] = 4;
+        if (c->ch_speed && fight) { if (MEM[GA(0x91d38)] != v[c->ch_speed]) MEM[GA(0x91d38)] = v[c->ch_speed]; }
+        else if (last.ch_speed && was_fight) MEM[GA(0x91d38)] = 4;
     }
     /* toon sounds: the effects' sample rate */
-    if (c->ch_toon) { if (RD32(A(0x91d50)) != 0x4650) WR32(A(0x91d50), 0x4650); }
-    else if (last.ch_toon) WR32(A(0x91d50), 11904);
+    if (c->ch_toon) { if (RD32(GA(0x91d50)) != 0x4650) WR32(GA(0x91d50), 0x4650); }
+    else if (last.ch_toon) WR32(GA(0x91d50), 11904);
     /* the clock: kept at the value of the round's start */
     if (c->ch_time) {
         static uint8_t hi = 9, lo = 0;
-        uint8_t t = MEM[A(0xa806a)], u = MEM[A(0xa8069)];
+        uint8_t t = MEM[GA(0xa806a)], u = MEM[GA(0xa8069)];
         if (t * 10 + u > hi * 10 + lo || !last.ch_time) { hi = t; lo = u; }   /* a new round */
-        if (t <= 9 && u <= 9 && (t != hi || u != lo)) { MEM[A(0xa806a)] = hi; MEM[A(0xa8069)] = lo; }
+        if (t <= 9 && u <= 9 && (t != hi || u != lo)) { MEM[GA(0xa806a)] = hi; MEM[GA(0xa8069)] = lo; }
     }
     /* one hit: whoever gets hit (by player 1, or by anyone) goes to zero */
     if (c->ch_onehit) {
-        int16_t h2 = (int16_t)RD16(A(HP2)), h1 = (int16_t)RD16(A(HP1));
-        if (h2 > 0 && h2 < FULL) WR16(A(HP2), 0);
-        if (c->ch_onehit == 2 && h1 > 0 && h1 < FULL) WR16(A(HP1), 0);
+        int16_t h2 = (int16_t)RD16(GA(HP2)), h1 = (int16_t)RD16(GA(HP1));
+        if (h2 > 0 && h2 < FULL) WR16(GA(HP2), 0);
+        if (c->ch_onehit == 2 && h1 > 0 && h1 < FULL) WR16(GA(HP1), 0);
     }
     last = *c;
     was_fight = fight;
     /* diagnostics in pfd-log.txt: the game's pause */
     static uint8_t pause_was;
-    uint8_t ps = MEM[A(0x91d11)];
-    if ((ps == 3) != (pause_was == 3)) fprintf(stderr, "game: %s (last key %02x, t=%u)\n", ps == 3 ? "paused" : "pause over", RD16(A(0x91e12)), (unsigned)SDL_GetTicks());
+    uint8_t ps = MEM[GA(0x91d11)];
+    if ((ps == 3) != (pause_was == 3)) fprintf(stderr, "game: %s (last key %02x, t=%u)\n", ps == 3 ? "paused" : "pause over", RD16(GA(0x91e12)), (unsigned)SDL_GetTicks());
     pause_was = ps;
 }
 
@@ -103,7 +103,7 @@ void cheats_apply(void)
  * written too. */
 int cheats_unlock(void)
 {
-    MEM[A(0x91e25)] |= 3; MEM[A(0x91e23)] = 1;
+    MEM[GA(0x91e25)] |= 3; MEM[GA(0x91e23)] = 1;
     char p[1100]; size_t l = strlen(game_dir);
     snprintf(p, sizeof p, "%s%spray.def", game_dir, l && (game_dir[l - 1] == '/' || game_dir[l - 1] == '\\') ? "" : "/");
     FILE *f = fopen(p, "r+b");

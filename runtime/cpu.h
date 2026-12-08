@@ -28,6 +28,11 @@ extern "C" {
 #define MEM_MASK  (MEM_SIZE - 1)
 #define RELOC     0x00100000u           /* load bias for both LE objects */
 #define A(orig)   ((uint32_t)(orig) + RELOC)
+/* The runtime writes addresses of the 1.0 build; GA() moves them to the build
+   that was recompiled (1.1: tools/port_sym.py, table in gen/game_version.c). */
+uint32_t pfd_gv(uint32_t a);
+extern const char pfd_game_version[];
+#define GA(orig)  A(pfd_gv(orig))
 
 extern uint8_t *MEM;
 
