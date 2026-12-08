@@ -7,8 +7,20 @@
  * link-time addresses so that conventional memory (VGA, DOS buffers) stays free.
  */
 #pragma once
+#ifdef PFD_JIT_GUEST
+/* compiled by libtcc inside the game (runtime/jit.c): no system headers */
+typedef signed char int8_t; typedef unsigned char uint8_t;
+typedef short int16_t; typedef unsigned short uint16_t;
+typedef int int32_t; typedef unsigned int uint32_t;
+typedef long long int64_t; typedef unsigned long long uint64_t;
+typedef __SIZE_TYPE__ size_t;
+void *memcpy(void *, const void *, size_t);
+void *memset(void *, int, size_t);
+void *memmove(void *, const void *, size_t);
+#else
 #include <stdint.h>
 #include <string.h>
+#endif
 #ifdef __TINYC__
 /* TinyCC has no GCC bit builtins: portable versions (bsr/bsf, parity flag) */
 static inline int pfd_clz(uint32_t v) { int n = 0; if (!v) return 32; while (!(v & 0x80000000u)) { v <<= 1; n++; } return n; }
@@ -30,8 +42,16 @@ extern "C" {
 #define A(orig)   ((uint32_t)(orig) + RELOC)
 /* The runtime writes addresses of the 1.0 build; GA() moves them to the build
    that was recompiled (1.1: tools/port_sym.py, table in gen/game_version.c). */
+#if defined(PFD_JIT) && !defined(PFD_JIT_GUEST)
+/* runtime of a JIT build: the table comes from the code compiled at startup */
+extern uint32_t (*pfd_jit_gv)(uint32_t);
+extern const char *pfd_jit_version;
+#define pfd_gv(a) pfd_jit_gv(a)
+#define pfd_game_version pfd_jit_version
+#else
 uint32_t pfd_gv(uint32_t a);
 extern const char pfd_game_version[];
+#endif
 #define GA(orig)  A(pfd_gv(orig))
 
 extern uint8_t *MEM;

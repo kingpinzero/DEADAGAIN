@@ -20,8 +20,22 @@ double FPU_ST[8]; int FPU_TOP; uint16_t FPU_CW = 0x37f, FPU_SW;
 volatile int rt_pending;
 int rt_trace;
 
+#ifdef PFD_JIT
+/* the game code is compiled at startup (jit.c) */
+extern const dispatch_entry_t *pfd_jit_dispatch;
+extern int pfd_jit_dispatch_count;
+extern uint32_t pfd_jit_entry, pfd_jit_stack;
+#define game_dispatch pfd_jit_dispatch
+#define game_dispatch_count pfd_jit_dispatch_count
+#define game_entry pfd_jit_entry
+#define game_stack pfd_jit_stack
+int jit_load(const char *dir, const char *libdir, const char *cpu_h, size_t cpu_n, char *err, size_t en);
+extern const unsigned char cpu_h_src[];
+extern const size_t cpu_h_src_size;
+#else
 extern const dispatch_entry_t game_dispatch[];
 extern const int game_dispatch_count;
+#endif
 
 #ifdef PFD_FNTRACE
 uint32_t fn_ring[256]; unsigned fn_ring_pos; int fn_log;
@@ -225,7 +239,18 @@ void irq_raise(int irq) { pending_irq[irq] = 1; rt_pending = 1; }
 /* Interrupt handlers run as nested C calls.  A handler can leave through
  * _chain_intr (a far jump to the previous handler); that path ends with a
  * longjmp back to the frame that invoked the interrupt. */
-static jmp_buf irq_jb[8]; static int irq_depth;
+#if defined(_WIN32) && defined(__GNUC__)
+/* GCC's builtin pair only restores the registers: no SEH unwinding, which the
+   code compiled by TinyCC at startup could not support (jit.c) */
+typedef void *irq_buf[5];
+#define IRQ_SETJMP(b) __builtin_setjmp(b)
+#define IRQ_LONGJMP(b) __builtin_longjmp(b, 1)
+#else
+typedef jmp_buf irq_buf;
+#define IRQ_SETJMP(b) setjmp(b)
+#define IRQ_LONGJMP(b) longjmp(b, 1)
+#endif
+static irq_buf irq_jb[8]; static int irq_depth;
 static uint16_t saved_segs[8][6];
 
 void irq_chain(uint32_t target)
@@ -233,7 +258,7 @@ void irq_chain(uint32_t target)
     /* the stack now holds the original iretd frame */
     if (target >= 0x7000 && target < 0x7100) ESP += 12;   /* default handler: just iret */
     else call_guest(target);
-    if (irq_depth > 0) longjmp(irq_jb[irq_depth - 1], 1);
+    if (irq_depth > 0) IRQ_LONGJMP(irq_jb[irq_depth - 1]);
     rt_fatal("_chain_intr outside of an interrupt");
 }
 
@@ -245,7 +270,7 @@ static void run_handler(uint32_t handler)
 #ifdef PFD_FNTRACE
     int st = shadow_top;
 #endif
-    if (!setjmp(irq_jb[irq_depth++])) call_guest(handler);
+    if (!IRQ_SETJMP(irq_jb[irq_depth++])) call_guest(handler);
     irq_depth--;
 #ifdef PFD_FNTRACE
     shadow_top = st;
@@ -379,7 +404,9 @@ void REP_OUTSW(void) { for (; ECX; ECX--) { rt_out16(DX, RD16(SB[DS] + ESI)); ES
 void REP_INSW(void) { for (; ECX; ECX--) { WR16(SB[ES] + EDI, rt_in16(DX)); EDI += STEP(2); } }
 
 /* ------------------------------------------------------------------ main */
+#ifndef PFD_JIT
 extern const uint32_t game_entry, game_stack;
+#endif
 
 static int file_exists(const char *p) { FILE *f = fopen(p, "rb"); if (f) fclose(f); return f != NULL; }
 
@@ -445,6 +472,26 @@ int main(int argc, char **argv)
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Pray for Death", msg, NULL);
         return 1;
     }
+#ifdef PFD_JIT
+    {
+        /* the translated game: "recomp" next to the executable (put there by the
+           setup) or in the game folder; libtcc1.a in its "lib" subfolder */
+        char gen[1300], err[1200]; const char *base = SDL_GetBasePath();
+        snprintf(gen, sizeof gen, "%srecomp", base ? base : "./");
+        if (!file_exists(strcat(strcpy(err, gen), "/game_dispatch.c"))) snprintf(gen, sizeof gen, "%s/recomp", dir);
+        if (getenv("PFD_RECOMP_DIR")) snprintf(gen, sizeof gen, "%s", getenv("PFD_RECOMP_DIR"));
+        uint64_t t0 = SDL_GetPerformanceCounter();
+        if (!jit_load(gen, getenv("PFD_TCC_LIB") ? getenv("PFD_TCC_LIB") : gen, (const char *)cpu_h_src, cpu_h_src_size, err, sizeof err)) {
+            char msg[1500];
+            snprintf(msg, sizeof msg, "The translated game could not be loaded (%s).\n\nRun the setup again to translate your copy of the game.", err);
+            fprintf(stderr, "%s\n", msg);
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Pray for Death: Dead Again", msg, NULL);
+            return 1;
+        }
+        fprintf(stderr, "game code compiled in %.0f ms (PRAY.EXE %s, %d functions)\n",
+                (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency(), pfd_game_version, game_dispatch_count);
+    }
+#endif
     if (entry != game_entry) {
         fprintf(stderr, "This build was generated from a different PRAY.EXE (entry %x vs %x).\n", entry, game_entry);
         return 1;

@@ -1,10 +1,17 @@
 cmake_minimum_required(VERSION 3.16)
 project(pfd-recomp C)
 
-# Path to the PRAY.EXE you own. The C sources are generated from it at build
-# time; nothing from the game is stored in this repository.
+# Two kinds of build:
+#  - normal: the C sources are generated from your PRAY.EXE at build time and
+#    compiled into PrayForDeath (set PRAY_EXE);
+#  - PFD_JIT: DeadAgain, the runtime alone, as released. It holds no code of
+#    the game: the setup translates the user's PRAY.EXE and the executable
+#    compiles that at startup with libtcc (runtime/jit.c). Set TCC_DIR to a
+#    TinyCC build (libtcc.a, libtcc.h).
+option(PFD_JIT "Build DeadAgain: the runtime that compiles the translated game at startup" OFF)
+set(TCC_DIR "" CACHE PATH "TinyCC build with libtcc.a and libtcc.h (PFD_JIT)")
 set(PRAY_EXE "" CACHE FILEPATH "Path to PRAY.EXE from Pray for Death (1996)")
-if(NOT PRAY_EXE OR NOT EXISTS "${PRAY_EXE}")
+if(NOT PFD_JIT AND (NOT PRAY_EXE OR NOT EXISTS "${PRAY_EXE}"))
   message(FATAL_ERROR "Set -DPRAY_EXE=/path/to/PRAY.EXE (from your copy of the game)")
 endif()
 
@@ -14,6 +21,16 @@ find_package(SDL2 REQUIRED)
 option(PFD_DEBUG_TRACE "Call tracing, shadow-stack checks and snapshot support" OFF)
 
 set(GEN_DIR ${CMAKE_BINARY_DIR}/gen)
+file(MAKE_DIRECTORY ${GEN_DIR})
+if(PFD_JIT)
+  # cpu.h goes into the executable: jit.c puts it in front of the game code
+  set(GEN_SOURCES ${GEN_DIR}/cpu_h.c)
+  add_custom_command(
+    OUTPUT ${GEN_DIR}/cpu_h.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/bin2c.py ${GEN_DIR}/cpu_h.c cpu_h_src=${CMAKE_SOURCE_DIR}/runtime/cpu.h
+    DEPENDS ${CMAKE_SOURCE_DIR}/tools/bin2c.py ${CMAKE_SOURCE_DIR}/runtime/cpu.h
+    VERBATIM)
+else()
 set(GEN_SOURCES ${GEN_DIR}/game_dispatch.c ${GEN_DIR}/game_version.c)
 foreach(i RANGE 0 15)
   if(i LESS 10)
@@ -30,6 +47,7 @@ add_custom_command(
   DEPENDS ${PRAY_EXE} ${TOOL_SOURCES} ${CMAKE_SOURCE_DIR}/symbols/pray.sym ${CMAKE_SOURCE_DIR}/symbols/pray11.sym
   COMMENT "Recompiling PRAY.EXE to C"
   VERBATIM)
+endif()
 
 # Fonts of the settings menu (SIL Open Font License, see res/fonts) and the window icon
 add_custom_command(
@@ -65,6 +83,15 @@ endif()
 target_compile_options(PrayForDeath PRIVATE -fwrapv -fno-strict-aliasing)
 if(PFD_DEBUG_TRACE)
   target_compile_definitions(PrayForDeath PRIVATE PFD_FNTRACE)
+endif()
+if(PFD_JIT)
+  target_compile_definitions(PrayForDeath PRIVATE PFD_JIT)
+  target_include_directories(PrayForDeath PRIVATE ${TCC_DIR})
+  target_link_libraries(PrayForDeath PRIVATE ${TCC_DIR}/libtcc.a)
+  if(NOT WIN32)
+    target_link_libraries(PrayForDeath PRIVATE dl pthread)
+  endif()
+  set_target_properties(PrayForDeath PROPERTIES OUTPUT_NAME DeadAgain)
 endif()
 # Generated files are large and warning-heavy by nature; keep the runtime strict.
 set_source_files_properties(${GEN_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;-O1")
