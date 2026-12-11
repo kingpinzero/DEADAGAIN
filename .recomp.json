@@ -1,0 +1,22 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Pray for Death",
+  "system": "PC (DOS)",
+  "type": "recomp",
+  "project": "Pray for Death: Dead Again",
+  "status": "released",
+  "targets": [
+    "Windows",
+    "Linux"
+  ],
+  "original": {
+    "revision": "1.0"
+  },
+  "approach": "Every function of the original PRAY.EXE is statically translated to C, then compiled at startup with TinyCC on a native SDL2 runtime. No DOSBox, no CPU emulator.",
+  "maintainers": [
+    {
+      "name": "kingpinzero",
+      "link": "https://github.com/kingpinzero"
+    }
+  ]
+}
