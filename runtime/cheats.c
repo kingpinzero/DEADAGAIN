@@ -39,9 +39,11 @@ static settings_t last;
 static int in_game;        /* from the loading of the fighters to the main menu */
 void hook_fighter_load(void) { in_game = 1; cheats_apply(); }
 void hook_fighter_load_exit(void) { }
-void hook_main_menu(void) { in_game = 0; cheats_apply(); }
+static int main_menu_on;
+void hook_main_menu(void) { in_game = 0; main_menu_on = 1; cheats_apply(); if (getenv("PFD_MENULOG")) fprintf(stderr, "main menu: enter (t=%u)\n", (unsigned)SDL_GetTicks()); }
+int cheats_in_main_menu(void) { return main_menu_on; }
 int cheats_in_game(void) { return in_game; }
-void hook_main_menu_exit(void) { }    /* the cheats as they were at the last call */
+void hook_main_menu_exit(void) { main_menu_on = 0; if (getenv("PFD_MENULOG")) fprintf(stderr, "main menu: exit (t=%u)\n", (unsigned)SDL_GetTicks()); }    /* the cheats as they were at the last call */
 
 static void flag(int on, int was, uint32_t a, uint8_t v_on, uint8_t v_off)
 {

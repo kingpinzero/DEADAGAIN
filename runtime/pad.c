@@ -32,24 +32,32 @@ static const uint32_t key_code[2] = { 0x987c8, 0x98840 };   /* 8 x 12-byte entri
 static const uint32_t move_tab[2] = { 0x994d0, 0x997f0 };   /* 25 x 32 bytes */
 
 typedef struct {
-    int held[12];          /* logical inputs now: 0-3 directions (keys 0-3), 4-7 attacks, 8 Enter, 9 Esc */
+    int held[12];          /* logical inputs now: 0-3 directions (keys 0-3), 4-7 attacks, 8 Enter, 9 Esc, 10 Y, 11 N */
     int sent[12];
+    int sent_sc[12];       /* the scancode a held input went out as (released with the same one) */
     /* macro being played */
     uint32_t codes[8]; int ncodes, step, phase; uint64_t next;
     int macro_key;         /* key index pressed by the current step */
 } player_t;
 static player_t pl[2];
 
+int cheats_in_main_menu(void);
 static int scancode_of(int p, int k)
 {
+    static const int arrows[4] = { 0x48, 0x50, 0x4b, 0x4d };
     if (k == 8) return 0x1c;
     if (k == 9) return 0x01;
+    if (k == 10) return 0x15;      /* Y and N: the "Continue? y/n" prompt reads only those */
+    if (k == 11) return 0x31;
+    /* the main menu (and its OPTIONS) moves with the arrow keys only */
+    if (k < 4 && cheats_in_main_menu()) return arrows[k];
     return RD16(GA(key_scan[p]) + 2 * k) & 0x7f;
 }
 
 static void send(int p, int k, int down)
 {
-    int sc = scancode_of(p, k);
+    int sc = down ? scancode_of(p, k) : pl[p].sent_sc[k];
+    if (down) pl[p].sent_sc[k] = sc;
     if (!sc) return;
     static int logged;   /* diagnostics in pfd-log.txt: what the pads send */
     if (logged < 3000) { logged++; fprintf(stderr, "pad: player %d key %d scancode %02x %s (t=%u)\n", p + 1, k, sc, down ? "down" : "up", (unsigned)SDL_GetTicks()); }
@@ -325,6 +333,8 @@ void pad_update(void)
     fix_key_conflicts();
     rumble_hits();
     int want[2][12] = { { 0 } }, used[2] = { 0, 0 };
+    int cheats_in_game(void);
+    int fight = cheats_in_game();
     if (!menu_open) for (int i = 0; i < MAXPADS; i++) {
         SDL_GameController *c = pads[i];
         int p = pad_player(i);
@@ -344,6 +354,9 @@ void pad_update(void)
         w[7] |= SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_B);
         w[8] |= SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_START);
         w[9] |= SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_BACK);
+        /* during a game Start and Back also answer the continue prompt (Y / N);
+           they go out after Enter / Esc, so they are the last key pressed */
+        if (fight) { w[10] |= w[8]; w[11] |= w[9]; }
         /* one-button moves, on press */
         static int prev[MAXPADS][4];
         int sh[4] = {
@@ -362,10 +375,10 @@ void pad_update(void)
         if (q->ncodes) { macro_run(p, now); continue; }
         if (!used[p] && !menu_open) {
             /* no pad for this player: release what a pad held */
-            for (int k = 0; k < 10; k++) if (q->sent[k]) { send(p, k, 0); q->sent[k] = 0; }
+            for (int k = 0; k < 12; k++) if (q->sent[k]) { send(p, k, 0); q->sent[k] = 0; }
             continue;
         }
-        for (int k = 0; k < 10; k++)
+        for (int k = 0; k < 12; k++)
             if (want[p][k] != q->sent[k]) { send(p, k, want[p][k]); q->sent[k] = want[p][k]; }
     }
 }
@@ -375,4 +388,28 @@ void pad_test_move(int slot)
 {
     const int m[4] = { cfg.move_l1, cfg.move_r1, cfg.move_l2, cfg.move_r2 };
     macro_start(0, m[slot & 3]);
+}
+
+/* automated tests: a virtual pad driven by PFD_SCRIPT codes e0-ee, each one
+   toggling SDL game controller button (code - 0xe0) */
+void pad_test_button(int b)
+{
+    static int jid = -1; static SDL_Joystick *vj; static int state[16];
+    if (jid < 0) {
+        SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");   /* no window focus in tests */
+        if (!SDL_WasInit(SDL_INIT_GAMECONTROLLER)) pad_init();           /* headless runs skip it */
+        SDL_VirtualJoystickDesc d; SDL_zero(d);
+        d.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION; d.type = SDL_JOYSTICK_TYPE_GAMECONTROLLER;
+        d.naxes = SDL_CONTROLLER_AXIS_MAX; d.nbuttons = SDL_CONTROLLER_BUTTON_MAX; d.name = "PFD test pad";
+        jid = SDL_JoystickAttachVirtualEx(&d);
+        if (jid < 0) { fprintf(stderr, "test pad: %s\n", SDL_GetError()); return; }
+        vj = SDL_JoystickOpen(jid);
+        pad_open(jid);
+        fprintf(stderr, "test pad attached\n");
+    }
+    if (b < 0 || b >= 16 || !vj) return;
+    state[b] = !state[b];
+    SDL_JoystickSetVirtualButton(vj, b, (Uint8)state[b]);
+    SDL_JoystickUpdate();
+    fprintf(stderr, "test pad: button %d %s\n", b, state[b] ? "down" : "up");
 }
