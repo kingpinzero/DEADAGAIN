@@ -46,7 +46,42 @@ The setup copies the game from your copy and translates your `PRAY.EXE` into C
 (a few seconds). The game, `DeadAgain`, holds only this project's runtime: at
 every start it compiles the translated game in memory with TinyCC (well under a
 second). Both PRAY.EXE 1.0 and 1.1 work. To uninstall, delete the game folder.
-Linux needs SDL2; the setup uses zenity or kdialog for its file pickers if present.
+### Linux
+
+The package runs on any recent x86-64 distribution with SDL2:
+
+```sh
+# Debian / Ubuntu / Mint
+sudo apt install libsdl2-2.0-0 zenity
+# Fedora
+sudo dnf install SDL2 zenity
+# Arch
+sudo pacman -S sdl2 zenity
+
+tar xzf DeadAgain-linux64.tar.gz
+cd DeadAgain-linux64
+./DeadAgain-Setup
+```
+
+`zenity` (or `kdialog` on KDE) gives the setup its file pickers; without them,
+drag the CD image or the game folder onto the setup window. The setup adds
+*Pray for Death Dead Again* to your applications menu; the game is the
+`DeadAgain` file in the folder you chose.
+
+### The official 1.1 patch (optional)
+
+In 1997 the developers released a 1.1 patch, `P4DEATH1.ZIP`. It updates
+`PRAY.EXE` and corrects the English texts (grammar, names, credits). It can be
+downloaded for example from
+[patches-scrolls.de](https://www.patches-scrolls.de/patch/3209/7/29335).
+
+* **GOG and Steam** already sell version 1.1: the setup recognises it and
+  there is nothing to do.
+* **Original CD (1.0)**: give the setup `P4DEATH1.ZIP` and it applies the patch
+  while installing. Without it the game runs as 1.0, which works just as well.
+* Its corrected texts are English only: with another language the setup updates
+  the program and keeps the official translation of the texts. In the game,
+  F1 > System > "Official 1.1 patch texts" turns them on or off.
 
 ## Building from source
 
