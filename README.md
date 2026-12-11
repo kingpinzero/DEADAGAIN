@@ -1,37 +1,65 @@
 # Pray for Death: Dead Again
 
-*A remaster of Pray for Death made by static recompilation.*
+<p align="center"><img src="docs/logo.png" alt="Pray for Death: Dead Again" width="760"></p>
 
-A native port of **Pray for Death** (Lightshock Software / Virgin Interactive, 1996),
-the DOS 3D-rendered fighting game, built by *statically recompiling* the original
-`PRAY.EXE` (Watcom C, DOS/4GW) to portable C. No DOSBox, no CPU emulator at run time:
-every function of the game becomes a C function compiled for your machine.
+<p align="center"><i>A native remaster of the 1996 DOS fighting game, made by static recompilation.</i></p>
 
-**This repository contains no game code or data.** The C sources are generated at
-build time from the `PRAY.EXE` you own, and the game reads its data from your
-installation and CD image.
+<p align="center"><img src="docs/screenshot.jpg" alt="A fight, with the artwork and move panels at the sides" width="900"></p>
 
-## Status
+**Pray for Death: Dead Again** runs **Pray for Death** (Lightshock Software /
+Virgin Interactive, 1996) natively on Windows and Linux. No DOSBox and no CPU
+emulator: every function of the original `PRAY.EXE` is translated to C and
+compiled for your machine.
 
-| Area | State |
-|---|---|
-| Boot, menus, options, fighter select | working |
-| Fights (story mode, AI, rounds) | working |
-| Graphics (VGA mode 13h, palette effects, 3D backgrounds) | working |
-| Keyboard input | working |
-| CD music (Red Book audio from the `.cue/.bin`) | working |
-| Sound effects and voices | working (native mixer replacing HMI SOS) |
-| CD data files (`D:`), read straight from the `.bin` | working |
-| Mouse, joystick, network | not implemented (the game doesn't need them) |
+**Nothing of the game is in this repository or in the releases.** You need your
+own copy: the original CD, or the version sold today by GOG and Steam.
 
-## What you need
+## Features
 
-* Your copy of the game: the installed folder (with `PRAY.EXE`, the `.LIB`, `.IBK`,
-  `.WCF`… files) and the CD image as `.cue` + `.bin`.
-* To build: Python 3 with `capstone` (`pip install capstone`), CMake ≥ 3.16, a C
-  compiler (GCC/Clang/MinGW), SDL2 development files.
+* Native, smooth and sharp at any window size: integer or stretched 4:3, CRT filter
+  (scanlines, curvature, phosphor mask, glow), pixel-art smoothing.
+* Artwork and **move panels** at the sides of the screen, following the fighter
+  you pick or play (with each move's input).
+* **Gamepads** (any SDL controller): rebindable, one-button special moves, vibration.
+* CD music and sound effects, through a native mixer.
+* The game's **own cheats**, some never documented, in a menu: infinite health,
+  continues, speed, underwater mode, the handheld console mode, Pong in the pause,
+  Pain and Death unlocked.
+* Texts in the five **official languages** of the CD (English, Italian, French,
+  German, Spanish), plus the project's Italian translation; the official **1.1
+  patch** applied by the setup.
+* An in-game settings menu (F1) in the style of the game.
 
-## Building
+<p align="center"><img src="docs/menu.jpg" alt="The F1 settings menu" width="640">&nbsp;<img src="docs/setup.png" alt="The setup" width="420"></p>
+
+## Install (players)
+
+1. Download the release for your system (`DeadAgain-win64.zip` or
+   `DeadAgain-linux64.tar.gz`) and unpack it.
+2. Run **DeadAgain-Setup**. Point it to your copy of the game: a CD image (ISO,
+   BIN/CUE, MDF/MDS) or the folder of an installed game (GOG, Steam, the
+   original install, with its CD image). You can also drag it onto the window.
+3. Pick the folder, the language and, if you have it, the official patch
+   `P4DEATH1.ZIP`; then **Install** and **Play**.
+
+The setup copies the game from your copy and translates your `PRAY.EXE` into C
+(a few seconds). The game, `DeadAgain`, holds only this project's runtime: at
+every start it compiles the translated game in memory with TinyCC (well under a
+second). Both PRAY.EXE 1.0 and 1.1 work. To uninstall, delete the game folder.
+Linux needs SDL2; the setup uses zenity or kdialog for its file pickers if present.
+
+## Building from source
+
+* Your copy of the game (see above).
+* Python 3 with `capstone` (`pip install capstone`), CMake ≥ 3.16, a C compiler
+  (GCC/Clang/MinGW), SDL2 development files.
+* For the release build (`-DPFD_JIT=ON`: DeadAgain and DeadAgain-Setup, no
+  PRAY.EXE needed): a TinyCC build (`TCC_DIR`, `TCC_LIBTCC1`, on Windows
+  `TCC_WIN32_LIB`) and capstone 5.0 as a C library (`CAPSTONE_INCLUDE`,
+  `CAPSTONE_LIB`). The C recompiler (`tools/recomp`) gives byte-identical output
+  to the Python one (`tools/recomp/check.sh`).
+
+The developer build below compiles the game into one executable:
 
 ```sh
 pip install capstone
@@ -196,6 +224,11 @@ This project is not affiliated with Lightshock Software, Virgin Interactive or
 their successors. Pray for Death is © its respective owners. You need your own
 legitimate copy of the game. The tools and runtime in this repository are
 released under the MIT license (see `LICENSE`).
+
+Third-party code: SDL2 (zlib license), TinyCC (LGPL 2.1; DeadAgain links it, the
+whole source of this project is here to rebuild it), capstone (BSD), stb
+(public domain / MIT), fonts Anton, Barlow Semi Condensed and Pirata One (SIL
+Open Font License, see `res/fonts`).
 
 ## Game texts in another language
 
