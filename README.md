@@ -14,6 +14,9 @@ compiled for your machine.
 **Nothing of the game is in this repository or in the releases.** You need your
 own copy: the original CD, or the version sold today by GOG and Steam.
 
+<p align="center"><a href="https://www.paypal.com/donate?business=9AU7V4X7P2UEN&no_recurring=0&currency_code=EUR&item_name=To+support+more+projects+and+development+costs.+Anything+helps%2C+even+a+coffee%21+Thanks+from+the+bottom+of+my+heart%21"><img src="https://www.paypalobjects.com/en_US/IT/i/btn/btn_donateCC_LG.gif" alt="Donate with PayPal"></a><br>
+<i>Enjoying it? Support the development of this and future projects with a donation, even just a coffee ☕ Thank you from the bottom of my heart ❤️</i></p>
+
 ## Features
 
 * Native, smooth and sharp at any window size: integer or stretched 4:3, CRT filter
